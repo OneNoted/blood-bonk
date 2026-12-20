@@ -1,0 +1,126 @@
+namespace bonk
+
+fn gate_tower(r: Canvas, x: i32, y: i32, night: bool) {
+    let light = if night { 0xf38f64u32 } else { 0xffab7a }
+    let body = if night { 0xc95954u32 } else { 0xe87760 }
+    let dark = if night { 0x7f414fu32 } else { 0xc55d59 }
+    for i in 0..2 {
+        let left = x+10*i.to_i32()
+        box(r,left,y,4,56,dark)
+        box(r,left,y,3,53,body)
+        box(r,left,y,1,53,light)
+        box(r,left+1,y-2,2,2,if night { GOLD } else { WHITE })
+        rect(r,left-1,y+51,6,6,dark)
+    }
+    for i in 0..5 {
+        let up = y+3+i.to_i32()*10
+        box(r,x+3,up,8,3,dark)
+        box(r,x+2,up,9,2,body)
+        box(r,x+2,up,9,1,light)
+    }
+    box(r,x-2,y+56,18,3,if night { 0x626796 } else { 0x6997b0 })
+}
+
+fn gate_bridge(r: Canvas, x: i32, y: i32, t: f64, night: bool) {
+    let rope = if night { 0xe79589u32 } else { 0xef8968 }
+    let post = if night { 0xa0606du32 } else { 0xd57364 }
+    for i in 0..128 {
+        let u = i.to_i32()
+        let dx = x+u
+        let lift = if u<14 { 36-(u-14)*(u-14)/9 }
+            else if u<98 { 3+(u-56)*(u-56)/54 }
+            else { 36-(u-98)*(u-98)/27 }
+        if i%5==1 { box(r,dx,y-lift,1,lift,post) }
+        box(r,dx,y-lift,1,2,rope)
+    }
+    gate_tower(r,x+7,y-40,night)
+    gate_tower(r,x+91,y-40,night)
+    box(r,x,y,128,4,post)
+    box(r,x,y,128,1,if night { 0xfdb571 } else { 0xffb783 })
+    for k in 0..7 {
+        let px = x+((t*13.0+k.to_f64()*23.0)%123.0).to_i32()
+        box(r,px,y-2,4,2,if k%2==0 { WHITE } else { GOLD })
+    }
+}
+
+fn bay_view(r: Canvas, x: i32, y: i32, t: f64, night: bool, fog: bool) {
+    let sky = if night { 0x283564u32 } else { 0x97d7e8 }
+    let mist = if night { 0x605e9eu32 } else { 0xd0f3f2 }
+    let land = if night { 0x424e7du32 } else { 0x7eb6c5 }
+    let sun = if night { 0xffefd0u32 } else { 0xffefb5 }
+    let water = if night { 0x3c4774u32 } else { 0x78cad8 }
+    box(r,x,y,140,111,sky)
+    box(r,x,y+22,140,20,if night { 0x404c86 } else { 0xa8e4ed })
+    box(r,x,y+42,140,48,mist)
+    box(r,x,y+53,140,32,if night { 0x8770a3 } else { 0xffebce })
+    if night {
+        for k in 0..17 {
+            let px = x+4+((k*47)%132).to_i32()
+            let py = y+4+((k*23)%32).to_i32()
+            pixel(r,px,py,if (t+k.to_f64())%4.0<2.0 { LILAC } else { WHITE })
+        }
+    }
+    oval(r,x+115,y+17,12,12,sun)
+    if night { oval(r,x+111,y+14,11,11,sky) }
+    else {
+        for k in 0..3 {
+            let dx = if k==1 { 87 } else if k==2 { 90 } else { 17 }
+            let dy = if k==1 { 28 } else if k==2 { 35 } else { 14 }
+            let xx = x+dx+rounded(7.0*(t*0.24+k.to_f64()*2.2).sin())
+            rect(r,xx,y+dy,if k==2 { 19 } else { 32 },3,WHITE)
+            if k!=2 {
+                oval(r,xx+9,y+dy-1,5,3,WHITE)
+                oval(r,xx+16,y+dy-3,6,5,WHITE)
+            }
+        }
+        for k in 0..3 {
+            let px = x+5+(k.to_i32()*7+rounded(t*4.0))%128
+            let py = y+9+(k*15%11).to_i32()+rounded((t*1.1+k.to_f64()).sin()*2.0)
+            let wing = if (t*3.0+k.to_f64())%2.0>1.0 { 0 } else { -1 }
+            line(r,px-2,py+wing,px,py+1,SEA)
+            line(r,px+2,py+wing,px,py+1,SEA)
+        }
+    }
+    for k in 0..140 {
+        let dx = k.to_i32()
+        let high = 8+rounded((dx.to_f64()*0.13).sin()*3.0+(dx.to_f64()*0.043).cos()*6.0)
+        box(r,x+dx,y+87-high,1,high+3,if night { 0x505c92 } else { 0x96c6cb })
+    }
+    for k in 0..9 {
+        let dx = x+74+k.to_i32()*7
+        let h = if k==5 { 55 } else { 19+(k*29%26).to_i32() }
+        let top = y+90-h
+        rect(r,dx,top,9,h,land)
+        if k==5 {
+            box(r,dx+2,top-3,5,4,land)
+            box(r,dx+4,top-7,1,7,land)
+            box(r,dx+4,top-7,1,2,GOLD)
+        }
+        box(r,dx+1,top+1,2,h-2,if night { 0x545e95 } else { 0x99ccd7 })
+        for j in 0..(h/5).to_u64() {
+            if (j*7+k)%3!=0 { box(r,dx+4,top+2+5*j.to_i32(),2,2,if night { LEMON } else { 0xb9e8e9 }) }
+        }
+    }
+    box(r,x,y+89,140,22,water)
+    for k in 0..26 {
+        let dx = x+((t*3.1+k.to_f64()*43.0)%130.0).to_i32()
+        let cy = y+89+((k*13)%21).to_i32()
+        box(r,dx,cy,3+(k%7).to_i32(),1,if night { 0x7379aa } else { 0xaff1ef })
+    }
+    gate_bridge(r,x,y+74,t,night)
+    let boat = x+6+(t*3.7%125.0).to_i32()
+    let wake = y+102+rounded((t*2.7).sin())
+    for i in 0..8 { box(r,boat,wake-9+i.to_i32(),1+i.to_i32()/2,1,WHITE) }
+    box(r,boat-1,wake-5,1,6,SEA)
+    rect(r,boat-4,wake,11,3,if night { GOLD } else { SEA })
+    if fog {
+        for k in 0..8 {
+            let cx = x+11+((t*4.2+k.to_f64()*17.1)%116.0).to_i32()
+            let cy = y+59+(k%3).to_i32()*6+rounded((t*0.8+k.to_f64()).sin()*4.0)
+            oval(r,cx,cy,11,9,if night { 0x9693c0 } else { 0xe8f7ff })
+            box(r,cx-11,cy+3,22,6,if night { ALLOY } else { WHITE })
+        }
+    }
+    box(r,x,y,140,2,if night { 0x25325b } else { 0x86bed0 })
+    box(r,x,y+109,140,2,if night { 0x333f6a } else { 0x68b7c8 })
+}

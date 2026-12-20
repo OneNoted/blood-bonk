@@ -1,0 +1,287 @@
+namespace bonk
+
+copy enum Screen {
+    Floor, Inbox, Record, Archive, Medals, Closet, Projects, Settings, Instructions, League,
+    Playing, Result, Away, Publish, Grants, Confirm, Filed, Restart, Import, Finale, Profile, Avatar, Switch, Conflict, Pals, Guide, Trip, Map, Soda, Menu, Choir, Samples
+}
+
+struct Preferences {
+    motion: bool = true
+    sound: bool = true
+    music: bool = false
+    quiet: bool = false
+    strong: bool = false
+}
+
+struct Pop {
+    x: i32 = 0
+    born: f64 = -3.0
+    value: f64 = 0.0
+    special: bool = false
+}
+
+struct Particle {
+    x: f64 = 0.0
+    y: f64 = 0.0
+    dx: f64 = 0.0
+    dy: f64 = 0.0
+    born: f64 = -4.0
+    color: u32 = MINT
+    kind: i32 = 0
+}
+
+struct Live {
+    board: Board = Board {}
+    connected: bool = false
+    online: u32 = 0
+    number: u32 = 0
+    card: Identity = Identity {}
+    today: u32 = 0
+    life: u32 = 0
+    given: u32 = 0
+    epoch: f64 = 0.0
+    pending: u32 = 0
+    heartbeat: f64 = 0.0
+    pulse: f64 = 0.0
+    remote: u32 = 0
+    reward: f64 = 0.0
+    milestone: u32 = 0
+}
+
+struct Spot {
+    id: i32 = 0
+    x: i32 = 0
+    y: i32 = 0
+    w: i32 = 0
+    h: i32 = 0
+    name: [u8;64] = [0;64]
+}
+
+struct Session {
+    lab: Lab = Lab {}
+    p: Power = Power {}
+    regular: Power = Power {}
+    art: Art = Art {}
+    prefs: Preferences = Preferences {}
+    live: Live = Live {}
+    cloud: Cloud = Cloud {}
+    screen: Screen = .Floor
+    previous: Screen = .Floor
+    trial: Trial = Trial {}
+    todo: Queue = Queue {}
+    audio: Music = Music {}
+    tab: u64 = 0
+    page: u64 = 0
+    gear_page: u64 = 0
+    study_page: u64 = 0
+    sub: u64 = 0
+    page2: u64 = 0
+    sheet: u64 = 0
+    batch: u64 = 1
+    box: Mailbox = Mailbox {}
+    circus: Carnival = Carnival {}
+    split: f64 = -3.0
+    dish: Dish = Dish {}
+    trip: Journey = Journey {}
+    fountain: Fountain = Fountain {}
+    tape: Tape = Tape {}
+    shaker: Shaker = Shaker {}
+    deck: Deck = Deck {}
+    dubs: Dubs = Dubs {}
+    experiments: Experiments = Experiments {}
+    printed: f64 = -12.0
+    booth: Booth = Booth {}
+    picked: u64 = SLOTS
+    pet_id: u64 = 1
+    confirm_pet: bool = false
+    merge_time: f64 = -4.0
+    merge_spot: u64 = SLOTS
+    new_pet: bool = false
+    x: i32 = -1
+    y: i32 = -1
+    portrait: bool = false
+    compact: bool = false
+    age: f64 = 0.0
+    hit_age: f64 = 20.0
+    buy_age: f64 = 20.0
+    missing_until: f64 = 0.0
+    missing_id: u64 = STUDIES+STATIONS
+    repeated: bool = false
+    scene_age: f64 = 20.0
+    buy_id: u64 = STATIONS+STUDIES
+    line: Label = Label {}
+    pops: [Pop;12] = [Pop {};12]
+    pop_cursor: u64 = 0
+    particles: [Particle;64] = [Particle {};64]
+    particle: u64 = 0
+    notice: Label = Label {}
+    noted: f64 = 0.0
+    badge: u64 = MEDALS
+    earned: f64 = 0.0
+    speech: f64 = 0.0
+    unread_line: bool = false
+    away: f64 = 0.0
+    away_pay: f64 = 0.0
+    held: i32 = 0
+    hover: i32 = 0
+    focus: i32 = 0
+    over_at: f64 = 0.0
+    repeat: f64 = 0.0
+    tokens: f64 = 3.0
+    locked: f64 = 0.0
+    spots: [Spot;64] = [Spot {};64]
+    used: u32 = 0
+    checksum: u32 = 0
+    request: u32 = 0
+    save: bool = true
+    save_error: bool = false
+    restored: bool = false
+    reduced: bool = false
+    touch: bool = false
+    last_goal: f64 = 0.0
+    rng: u32 = 2990667
+    gate: u64 = 0
+    unread: u64 = 0
+    combo: u64 = 0
+    last_stamp: f64 = 0.0
+    copied_until: f64 = 0.0
+}
+
+const BONK: i32 = 1
+const VISIT: i32 = 2
+const TALK: i32 = 3
+const ORDER: i32 = 4
+const DRIVE: i32 = 5
+const INBOX: i32 = 6
+const LOG: i32 = 7
+const HATS_BUTTON: i32 = 8
+const MEDAL_CASE: i32 = 9
+const CONFIG: i32 = 10
+const VOLUME: i32 = 11
+const CLOSE: i32 = 12
+const PREV: i32 = 13
+const NEXT: i32 = 14
+const PREV2: i32 = 15
+const NEXT2: i32 = 16
+const PRESTIGE: i32 = 17
+const GOLD_SWITCH: i32 = 18
+const RULES: i32 = 19
+const TABS: i32 = 20
+const BULK: i32 = 23
+const RESEARCH_LOG: i32 = 26
+const ORDER_LOG: i32 = 27
+const GEAR: i32 = 30
+const RESEARCH: i32 = 600
+const PAPER_CARD: i32 = 700
+const ALL_PROJECTS: i32 = 780
+const PLAY: i32 = 100
+const ANSWER: i32 = 110
+const CHOOSE_HAT: i32 = 120
+const GRANT: i32 = 130
+const REPLY: i32 = 140
+const MODE: i32 = 150
+const SETTINGS: i32 = 180
+const CONTINUE: i32 = 190
+const BLUEPRINT: i32 = 193
+const RUSH_HELP: i32 = 194
+const HEARTBEAT: i32 = 196
+const CANCEL: i32 = 197
+const INVITE: i32 = 198
+const MAIL_BACK: i32 = 201
+const MAIL_GO: i32 = 202
+const MAIL_GET: i32 = 203
+const MAIL_PIN: i32 = 204
+const MAIL_FLAIR: i32 = 205
+const MAIL_FILTER: i32 = 206
+const OPEN_MAIL: i32 = 210
+
+fn inside(x: i32, y: i32, spot: Spot) -> bool {
+    x >= spot.x && x < spot.x+spot.w && y >= spot.y && y < spot.y+spot.h
+}
+
+fn locate(a: Session, x: i32, y: i32) -> i32 {
+    let n = a.used
+    while n > 0 {
+        n -= 1
+        if inside(x,y,a.spots[n]) { return a.spots[n].id }
+    }
+    0
+}
+
+@overflow(wrap)
+fn zone(mut a: Session, id: i32, x: i32, y: i32, w: i32, h: i32, label: [u8]) -> bool {
+    if a.used >= 64 { return false }
+    let slot = Spot { id,x,y,w,h }
+    let key = a.checksum * 31u32 + id.to_u32() + x.to_u32()*97u32 + y.to_u32()*211u32
+    for i in 0..label.len {
+        if i >= 63 || label[i] == 0 { break }
+        slot.name[i] = label[i]
+        key = key * 31u32 + label[i].to_u32()
+    }
+    a.spots[a.used] = slot
+    a.used += 1
+    a.checksum = key
+    (a.hover == id && !a.touch) || a.focus == id
+}
+
+fn change(mut a: Session, panel: Screen) {
+    a.screen = panel
+    a.held = 0
+    a.hover = 0
+    a.focus = 0
+    a.used = 0
+    a.scene_age = 0.0
+    a.page2 = 0
+    a.sub = 0
+    a.notice = Label {}
+    a.noted = 0.0
+}
+
+fn speak(mut a: Session, phrase: [u8]) {
+    a.line = joined(phrase,b"")
+    a.speech = a.age
+    a.unread_line = a.portrait && a.screen!=.Filed && a.screen!=.Playing
+}
+
+fn alert(mut a: Session, message: [u8]) {
+    a.notice = joined(message,b"")
+    a.noted = a.age + 2.8
+}
+
+fn row_count(a: Session) -> u64 { if a.portrait { 4 } else { 5 } }
+
+fn pages(a: Session) -> u64 {
+    if a.tab == 0 { (STATIONS+row_count(a)-1)/row_count(a) } else if a.tab == 1 { maximum(1,(a.todo.n+row_count(a)-1)/row_count(a)) } else { 1 }
+}
+
+fn refresh(mut a: Session) {
+    a.p = output(a.lab,DATA)
+    pal_power(mut a.p,a.dish)
+    postcard_power(mut a.p,a.trip)
+    audio_bonus(mut a.p,a.dubs)
+    sample_power(mut a.p,a.experiments)
+    a.regular = a.p
+    bottle_bonus(mut a.p,a.fountain,a.lab)
+    a.todo = pending(a.lab,DATA)
+    a.lab.peak = hi(a.lab.peak, a.p.rate)
+    a.page = minimum(a.page,pages(a)-1)
+    a.unread = unread_count(a.box)
+    a.save = true
+}
+
+fn pop(mut a: Session, value: f64, strong: bool) {
+    let dx = if a.prefs.motion { (a.lab.taps*37%83).to_i32() - 41 } else { 0 }
+    if !a.prefs.motion { a.pop_cursor = 0 }
+    a.pops[a.pop_cursor] = Pop { x: dx, born: a.age, value, special: strong }
+    a.pop_cursor = (a.pop_cursor+1)%12
+}
+
+fn spray(mut a: Session, x: i32, y: i32, color: u32, n: u64, kind: i32) {
+    if !a.prefs.motion { return }
+    for i in 0..n {
+        let u = random(mut a.rng,181).to_f64() - 90.0
+        let v = -45.0 - random(mut a.rng,103).to_f64()
+        a.particles[a.particle] = Particle { x: x.to_f64(), y: y.to_f64(), dx: u, dy: v, color, kind, born: a.age }
+        a.particle = (a.particle+1)%64
+    }
+}

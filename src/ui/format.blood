@@ -1,0 +1,135 @@
+namespace bonk
+
+struct Label {
+    bytes: [u8;192] = [0;192]
+    n: u32 = 0
+}
+
+fn add(mut v: Label, bytes: [u8]) {
+    for k in 0..bytes.len {
+        if bytes[k] == 0 || v.n >= 191 { break }
+        v.bytes[v.n] = bytes[k]
+        v.n += 1
+    }
+}
+
+fn letter(mut v: Label, c: u8) {
+    if v.n >= 191 { return }
+    v.bytes[v.n] = c
+    v.n += 1
+}
+
+fn digits(mut v: Label, n: u64) {
+    let factor = 1u64
+    while n/factor >= 10 { factor *= 10 }
+    while factor > 0 {
+        letter(mut v, '0' + ((n/factor)%10).to_u8())
+        factor /= 10
+    }
+}
+
+fn integer(n: u64) -> Label {
+    let v = Label {}
+    digits(mut v, n)
+    v
+}
+
+fn tag(before: [u8], n: u64, after: [u8]) -> Label {
+    let v = Label {}
+    add(mut v, before)
+    digits(mut v, n)
+    add(mut v, after)
+    v
+}
+
+fn joined(a: [u8], b: [u8]) -> Label {
+    let v = Label {}
+    add(mut v, a)
+    add(mut v, b)
+    v
+}
+
+fn ratio(n: u64, d: u64) -> Label {
+    let v = integer(n)
+    add(mut v, b" / ")
+    digits(mut v, d)
+    v
+}
+
+fn clock(seconds: f64) -> Label {
+    let s = hi(0.0, seconds).ceil().to_u64()
+    let v = integer(s/60)
+    letter(mut v, ':')
+    if s%60 < 10 { letter(mut v, '0') }
+    digits(mut v, s%60)
+    v
+}
+
+fn duration(seconds: f64) -> Label {
+    let s = hi(0.0, seconds).to_u64()
+    if s < 60 { return tag(b"", s, b"s") }
+    if s < 3600 { return tag(b"", s/60, b" min") }
+    let v = tag(b"", s/3600, b"h ")
+    digits(mut v, s/60%60)
+    add(mut v, b"m")
+    v
+}
+
+fn suffix(unit: u64) -> [u8] {
+    match unit {
+        1 => b"K",
+        2 => b"M",
+        3 => b"B",
+        4 => b"T",
+        5 => b"Qa",
+        6 => b"Qi",
+        7 => b"Sx",
+        8 => b"Sp",
+        9 => b"Oc",
+        10 => b"No",
+        11 => b"Dc",
+        _ => b"",
+    }
+}
+
+fn quantity(mut v: Label, n: f64, precise: bool) {
+    let base = n
+    let unit = 0u64
+    if n < 0.0 { letter(mut v, '-'); base = -n }
+    if base > 1.0e120 { add(mut v, b"A lot"); return }
+    while base >= 1000.0 { base /= 1000.0; unit += 1 }
+    let factor: u64 = if precise && base < 10.0 { 100 } else if base < 100.0 { 10 } else { 1 }
+    let hundred = (base * factor.to_f64() + 0.0000001).floor().to_u64()
+    digits(mut v, hundred / factor)
+    if hundred % factor > 0 {
+        letter(mut v, '.')
+        if factor == 100 {
+            digits(mut v, hundred/10%10)
+            if hundred%10 != 0 { digits(mut v, hundred%10) }
+        } else { digits(mut v, hundred%10) }
+    }
+    if unit <= 11 { add(mut v, suffix(unit)) }
+    else { letter(mut v, 'e'); digits(mut v, unit*3) }
+}
+
+fn number(n: f64) -> Label {
+    let v = Label {}
+    quantity(mut v, n, true)
+    v
+}
+
+fn amount(before: [u8], n: f64, after: [u8]) -> Label {
+    let v = Label {}
+    add(mut v, before)
+    quantity(mut v, n, true)
+    add(mut v, after)
+    v
+}
+
+fn reading(value: f64, target: f64) -> Label {
+    let v = Label {}
+    quantity(mut v, lo(target, value).floor(), false)
+    add(mut v, b" / ")
+    quantity(mut v, target, false)
+    v
+}

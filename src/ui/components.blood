@@ -1,0 +1,141 @@
+namespace bonk
+
+const FOG: u32 = 0xf0f6ff
+const MID: u32 = 0x455375
+const SEAFOAM: u32 = 0xc3ffed
+const PANEL: u32 = 0xa2afd1
+const COBALT: u32 = 0x36539c
+const PLUM: u32 = 0x573f87
+
+fn time(a: Session) -> f64 {
+    if a.prefs.motion { a.age } else { 0.0 }
+}
+
+fn sheet_y(a: Session) -> i32 { if a.portrait { 92 } else { 54 } }
+
+fn center_x(a: Session) -> i32 { if a.portrait { 192 } else { 194 } }
+
+fn card(r: Canvas, x: i32, y: i32, w: i32, h: i32, fill: u32, light: u32, shadow: u32) {
+    soft(r,x,y+2,w,h,0x69779f)
+    soft(r,x,y,w,h,INK)
+    soft(r,x+2,y+2,w-4,h-4,shadow)
+    rect(r,x+2,y+2,w-4,h-7,light)
+    rect(r,x+3,y+4,w-6,h-9,fill)
+}
+
+fn panel(r: Canvas, x: i32, y: i32, w: i32, h: i32) {
+    card(r,x,y,w,h,PANEL,FROST,DUSK)
+    bolt(r,x+7,y+7)
+    bolt(r,x+w-8,y+7)
+}
+
+fn counter(r: Canvas, x: i32, y: i32, w: i32, h: i32, value: f64, track: u32, fill: u32, light: u32) {
+    rect(r,x,y,w,h,track)
+    let bar = rounded((w-2).to_f64()*lo(1.0,hi(0.0,value)))
+    if bar == 0 { return }
+    rect(r,x+1,y+1,bar,h-2,fill)
+    if bar > 2 { box(r,x+2,y+1,bar-2,2,light) }
+}
+
+fn button(r: Canvas, mut a: Session, id: i32, x: i32, y: i32, w: i32, h: i32, name: [u8], color: u32) {
+    let hot = zone(mut a,id,x,y,w,h,name)
+    let dy = if a.held == id { 2 } else { 0 }
+    let shadow = if color == GOLD { AMBER } else if color == MINT { JADE } else if color == PINK { RED } else { STEEL }
+    let light = if color == GOLD { LEMON } else if color == MINT { SEAFOAM } else { WHITE }
+    let bg = if hot && color == FROST { WHITE } else if hot { light } else { color }
+    capsule(r,x,y+dy,w,h-dy,bg,light,shadow)
+    let font = font_id(r,BOLD)
+    fit(r,x+w/2,y+(h - SIZES[font]*3/8)/2-1+dy,w-8,name,INK,BOLD,true)
+}
+
+fn square(r: Canvas, mut a: Session, id: i32, glyph: u64, x: i32, y: i32, w: i32, label: [u8], notify: bool) {
+    let hot = zone(mut a,id,x,y,w,w,label)
+    let dy = if a.held == id { 2 } else { 0 }
+    capsule(r,x,y+dy,w,w-dy,if hot { SEAFOAM } else { FOG },WHITE,if hot { JADE } else { STEEL })
+    let size = if w > 36 { 25 } else { 22 }
+    put(r,a.art.icons[glyph],x+(w-size)/2,y+(w-size)/2+dy-1,size,size)
+    if notify {
+        let v = rounded(1.5*(time(a)*4.0).sin())
+        rect(r,x+w-11,y-1+v,12,12,INK)
+        rect(r,x+w-10,y+v,10,10,RED)
+        box(r,x+w-6,y+1+v,2,4,WHITE)
+        box(r,x+w-6,y+6+v,2,2,WHITE)
+    }
+}
+
+fn arrow(r: Canvas, x: i32, y: i32, sign: i32, size: i32, color: u32) {
+    for k in 0..size {
+        let i = k.to_i32()
+        box(r,x-sign*i,y-i,3,3,color)
+        box(r,x-sign*i,y+i,3,3,color)
+    }
+}
+
+fn pager(r: Canvas, mut a: Session, x: i32, y: i32, span: i32, page: u64, total: u64, second: bool) {
+    if total < 2 { return }
+    let h = if a.portrait { 32 } else { 23 }
+    let mid = y+h/2-1
+    let prev = if second { PREV2 } else { PREV }
+    let next = if second { NEXT2 } else { NEXT }
+    let l = zone(mut a,prev,x,y,span/3,h,b"Previous page")
+    let m = zone(mut a,next,x+span*2/3,y,span/3,h,b"Next page")
+    let left = if l { WHITE } else { INK }
+    let right = if m { WHITE } else { INK }
+    arrow(r,x+8,mid-1,-1,5,left)
+    text(r,x+20,mid-if a.portrait { 5 } else { 4 },b"Prev",left,LABEL)
+    arrow(r,x+span-11,mid-1,1,5,right)
+    right(r,x+span-18,mid-if a.portrait { 5 } else { 4 },b"Next",right,LABEL)
+    let count = ratio(page+1,total)
+    middle(r,x+span/2,mid-if a.portrait { 5 } else { 4 },count.bytes,INK,LABEL)
+}
+
+fn logo_bits(ch: u8) -> [u8;7] {
+    match ch {
+        'B' => [30,17,17,30,17,17,30],
+        'L' => [16,16,16,16,16,16,31],
+        'O' => [14,17,17,17,17,17,14],
+        'D' => [30,17,17,17,17,17,30],
+        'N' => [17,25,25,21,19,19,17],
+        'K' => [17,18,20,24,20,18,17],
+        _ => [2,2,2,2,2,0,2],
+    }
+}
+
+fn logo(r: Canvas, x: i32, y: i32, scale: i32) {
+    let name = b"BLOODBONK!"
+    for layer in 0..2 {
+        let left = x
+        for i in 0..name.len {
+            if i == 5 { left += scale*2+2 }
+            if i == 9 { left -= scale*2 }
+            let rows = logo_bits(name[i])
+            let top = if i < 5 { PINK } else { LEMON }
+            let shade = if i < 5 { RUBY } else { AMBER }
+            for j in 0..7 {
+                let fill = if i < 5 { if j < 4 { POPPY } else { RED } } else if j < 4 { 0xffda60 } else { 0xffb637 }
+                for k in 0..5 {
+                    if (rows[j] & (16u8 >> k.to_u8())) == 0 { continue }
+                    let px = left+k.to_i32()*scale+(6-j.to_i32())/3
+                    let py = y+j.to_i32()*scale
+                    if layer == 0 {
+                        box(r,px-2,py-2,scale*2+4,scale+scale+4,INK)
+                    } else {
+                        box(r,px,py,scale*2,scale,fill)
+                        if j == 0 || (rows[j-1] & (16u8 >> k.to_u8())) == 0 { box(r,px,py,scale*2,1,top) }
+                        if j == 6 || (rows[j+1] & (16u8 >> k.to_u8())) == 0 { box(r,px,py+scale-1,scale*2,2,shade) }
+                    }
+                }
+            }
+            left += scale*7 + 1
+        }
+    }
+}
+
+fn backdrop(r: Canvas) {
+    box(r,0,0,r.w,r.h,ALLOY)
+    for k in 0..(r.h/4) { box(r,0,k.to_i32()*4,r.w,1,0xc0cde5) }
+    box(r,0,0,r.w,48,FROST)
+    box(r,0,0,r.w,2,WHITE)
+    box(r,0,44,r.w,3,STEEL)
+    box(r,0,47,r.w,1,NAVY)
+}

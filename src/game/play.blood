@@ -1,0 +1,176 @@
+namespace bonk
+
+fn tap(mut a: Session) {
+    if a.tokens < 1.0 { return }
+    a.tokens -= 1.0
+    let result = bonk(mut a.lab, a.p)
+    experiment_tap(mut a)
+    if drinking(a,14) && a.lab.taps%7==0 {
+        earn(mut a.lab,result.amount*10.0)
+        result.amount *= 11.0
+        result.super = true
+    }
+    if drinking(a,18) && a.lab.rush>0.0 { a.lab.rush = lo(120.0,a.lab.rush+0.2) }
+    track_task(mut a,.Bonks,1)
+    if result.rush { track_task(mut a,.Rush,1) }
+    check_bus(mut a,0.075,true)
+    pod_bonus(mut a.dish,0.008)
+    a.hit_age = 0.0
+    a.combo += 1
+    if a.live.connected {
+        if a.live.pending == 0 { a.live.heartbeat = lo(a.live.heartbeat,a.age+0.45) }
+        if a.live.pending < 28 { a.live.pending += 1 }
+    }
+    pop(mut a,result.amount,result.super || result.rush)
+    spray(mut a,194,194,if result.super { GOLD } else { POPPY },if result.rush { 32 } else { 5 },0)
+    if a.lab.taps == 1 { speak(mut a,b"He made a noise. Log it as product-market fit.") }
+    if a.lab.taps == 10 { speak(mut a,b"Ten bonks. We're pre-revenue, post-blood. Claim that order.") }
+    if result.rush && a.experiments.active<=0.0 { start_show(mut a) }
+    sound(mut a,if result.rush { 5 } else if result.super { 2 } else { 1 })
+    a.save = true
+}
+
+fn catch_gold(mut a: Session) {
+    let v = gold(mut a.lab,a.p)
+    if v == 0.0 { return }
+    pod_bonus(mut a.dish,1.0)
+    track_task(mut a,.Gold,1)
+    if a.lab.bonus==0 { track_task(mut a,.Rush,1) }
+    pop(mut a,v,true)
+    let extra = match a.lab.bonus {
+        0 => b"Rush extended!",
+        1 => b"Double payment!",
+        2 => b"Trials ready!",
+        _ => b"Tip included!",
+    }
+    let note = amount(b"Gold +",v,b"   ")
+    add(mut note,extra)
+    alert(mut a,note.bytes)
+    speak(mut a,b"A golden platelet! Please don't tell the regular platelets about the pay gap.")
+    spray(mut a,285,191,GOLD,28,1)
+    sound(mut a,4)
+    if a.lab.bonus==0 && a.experiments.active<=0.0 { start_show(mut a) }
+}
+
+fn order_ready(lab: Lab) -> bool {
+    if lab.order >= ORDERS { return false }
+    let item = JOBS[lab.order]
+    progress(lab,item.metric) >= item.target
+}
+
+fn file_order(mut a: Session) {
+    if !order_ready(a.lab) {
+        change(mut a,.Archive)
+        a.sheet = minimum(ORDERS-1,a.lab.order)
+        return
+    }
+    let n = a.lab.order
+    let value = claim(mut a.lab,JOBS)
+    refresh(mut a)
+    speak(mut a,JOBS[n].report)
+    let note = amount(b"Order filed  +", value, b"    Output +3%")
+    alert(mut a,note.bytes)
+    spray(mut a,194,192,GOLD,20,1)
+    sound(mut a,8)
+    if a.lab.order == ORDERS { change(mut a,.Finale) }
+}
+
+fn buy(mut a: Session, i: u64, project: bool) {
+    let ok = false
+    if project {
+        if i >= STUDIES { return }
+        ok = investigate(mut a.lab,DATA,i)
+        if ok { speak(mut a,DATA.studies[i].text) }
+    } else {
+        if i >= STATIONS { return }
+        let count = purchase(mut a.lab,a.p,DATA,i,a.batch)
+        ok = count > 0
+        if ok {
+            track_task(mut a,.Gear,count)
+            if i==1 { track_task(mut a,.Leeches,count) }
+            speak(mut a,DATA.gear[i].response)
+            let owned = a.lab.owned[i]
+            if milestones(owned) > milestones(owned-count) {
+                let badge = joined(DATA.gear[i].name,b" output x")
+                digits(mut badge,milestones(owned).to_u64())
+                alert(mut a,badge.bytes)
+                spray(mut a,194,160,MINT,24,1)
+            }
+        }
+    }
+    if !ok {
+        a.missing_id = if project { STATIONS+i } else { i }
+        a.missing_until = a.age+0.24
+        return
+    }
+    a.missing_until = 0.0
+    refresh(mut a)
+    a.buy_age = 0.0
+    a.buy_id = if project { STATIONS+i } else { i }
+    sound(mut a,3)
+    spray(mut a,112,220,MINT,8,2)
+}
+
+fn milestones_tick(mut a: Session) {
+    if a.age - a.last_goal < 0.25 { return }
+    a.last_goal = a.age
+    check_mail(mut a,false)
+    if complete_ward(mut a.lab) {
+        refresh(mut a)
+        speak(mut a,RESIDENCY[a.lab.ward].report)
+        alert(mut a,b"Ward cleared!   +25% output")
+        sound(mut a,8)
+        spray(mut a,190,195,GOLD,40,1)
+    }
+    let badge = check_goals(mut a.lab,BADGES,a.p)
+    if badge < MEDALS {
+        a.badge = badge
+        a.earned = a.age + 3.0
+        a.save = true
+    }
+}
+
+fn tick(mut a: Session, delta: f64) {
+    let dt = hi(0.0,delta)
+    a.age += dt
+    a.box.now += dt
+    advance_show(mut a,dt)
+    roll_captions(mut a,dt)
+    a.tokens = lo(3.0,a.tokens + dt*10.0)
+    a.hit_age += dt
+    a.buy_age += dt
+    a.scene_age += dt
+    a.live.epoch += dt
+    if a.hit_age > 0.8 { a.combo = 0 }
+    let away_pay = pass_time(mut a,dt,dt>30.0)
+    if dt>30.0 { a.held = 0 }
+    if a.screen==.Floor && a.tab==0 && a.batch==1 && a.held>=GEAR && a.held<GEAR+STATIONS.to_i32() && a.hover==a.held && a.age>=a.repeat {
+        let i = (a.held-GEAR).to_u64()
+        let cost = quote(a.lab,a.p,DATA,i,1)
+        if cost.amount>0 && a.lab.drops>=cost.cost { buy(mut a,i,false) }
+        a.repeated = true
+        a.repeat = a.age+0.12
+    }
+    if a.screen == .Floor || a.screen == .Inbox {
+        if a.held == BONK && a.age >= a.repeat {
+            tap(mut a)
+            a.repeat = a.age + 0.18
+        }
+        if drinking(a,6) { a.lab.next_visit = lo(a.lab.next_visit,12.0) }
+        if visit(mut a.lab,lo(dt,1.0)) { sound(mut a,4) }
+    }
+    if a.screen == .Playing {
+        let last = (a.trial.age*100.0).to_u64()/80
+        a.trial.age += lo(dt,0.12)
+        a.trial.step += lo(dt,0.12)
+        if a.trial.id == 1 {
+            let frame = (a.trial.age*100.0).to_u64()/80
+            if last != frame && frame > 0 && frame <= 5 { sound(mut a,10+a.trial.picks[frame-1].to_i32()) }
+        }
+    }
+    milestones_tick(mut a)
+    if dt>=60.0 && away_pay>0.0 && (a.screen==.Floor || a.screen==.Inbox) {
+        let slip = amount(b"While away   +",away_pay,b" drops")
+        alert(mut a,slip.bytes)
+    }
+}

@@ -1,0 +1,283 @@
+namespace bonk
+
+const ANNEX_TAB: i32 = 286
+const PETRI: i32 = 287
+const BOOK_OF_PALS: i32 = 288
+const ROLL_POD: i32 = 289
+const PET_SLOT: i32 = 290
+const PAL_CARD: i32 = 306
+const PET_BUDDY: i32 = 338
+const RELEASE_PAL: i32 = 339
+const PET_PAT: i32 = 340
+const VIEW_ALL_PALS: i32 = 341
+
+fn adopt_value(p: Power, pal: u64) -> f64 {
+    let n = stage_of(pal).to_f64()
+    (hi(2.0*p.tap,4.0*p.rate)*1.8.pow(n-1.0)).ceil()
+}
+
+fn pick_up(mut a: Session, at: u64) {
+    if at>=SLOTS || a.dish.slots[at]==0 { a.picked = SLOTS; return }
+    a.picked = at
+    a.pet_id = a.dish.slots[at]
+    a.confirm_pet = false
+}
+
+fn new_pod(mut a: Session, at: u64) {
+    let before = count(a.dish.found)
+    let v = draw_pod(mut a.dish,mut a.lab.rng,at)
+    if v!=0 {
+        a.merge_spot = at
+        a.merge_time = a.age
+        a.new_pet = count(a.dish.found)>before
+        if a.new_pet { a.pet_id = v; refresh(mut a) }
+        a.save = true
+        a.confirm_pet = false
+        a.picked = SLOTS
+        sing(mut a,v)
+    } else { sound(mut a,6) }
+}
+
+fn use_slot(mut a: Session, at: u64) {
+    if at>=SLOTS { return }
+    a.confirm_pet = false
+    if a.picked==at { a.picked = SLOTS; return }
+    let from = a.picked
+    if from>=SLOTS || a.dish.slots[from]==0 {
+        if a.dish.slots[at]==0 { new_pod(mut a,at) }
+        else { pick_up(mut a,at); sound(mut a,10+(a.pet_id%4).to_i32()) }
+        return
+    }
+    let other = a.dish.slots[at]
+    let before = count(a.dish.found)
+    let result = shift(mut a.dish,from,at)
+    if result==0 { pick_up(mut a,at); return }
+    a.picked = SLOTS
+    a.pet_id = result
+    a.new_pet = count(a.dish.found)>before
+    a.merge_time = a.age
+    a.merge_spot = at
+    if other!=0 {
+        check_bus(mut a,3.0,true)
+        if a.dish.chosen==0 { a.dish.chosen = result }
+        sound(mut a,if a.new_pet { 8 } else { 4 })
+        refresh(mut a)
+    }
+    a.save = true
+}
+
+fn leave_guide(mut a: Session) {
+    if a.pet_id==0 || a.pet_id>CREATURES || !a.dish.found[a.pet_id-1] { a.pet_id = maximum(1,a.dish.chosen) }
+    a.picked = SLOTS
+    change(mut a,.Pals)
+}
+
+fn dish_action(mut a: Session, id: i32) {
+    if id==ANNEX_TAB { show_tab(mut a,3); return }
+    if id==PET_PAT { cuddle(mut a); return }
+    if id==PETRI {
+        change(mut a,.Pals)
+        a.picked = SLOTS
+        a.confirm_pet = false
+        a.pet_id = maximum(1,a.dish.chosen)
+        return
+    }
+    if id==BOOK_OF_PALS { change(mut a,.Guide); a.confirm_pet = false; return }
+    if id==VIEW_ALL_PALS { leave_guide(mut a); return }
+    if id==PET_BUDDY { adopt(mut a,a.pet_id); a.confirm_pet = false; return }
+    if id>=PAL_CARD && id<PAL_CARD+32 { a.pet_id = 1+(id-PAL_CARD).to_u64(); return }
+    if a.screen!=.Pals { return }
+    if id>=PET_SLOT && id<PET_SLOT+16 { use_slot(mut a,(id-PET_SLOT).to_u64()); return }
+    if id==ROLL_POD { new_pod(mut a,slot_for(a.dish)); return }
+    if id==RELEASE_PAL && a.picked<SLOTS {
+        let v = a.dish.slots[a.picked]
+        if v==0 { return }
+        if !a.confirm_pet && stage_of(v)>1 { a.confirm_pet = true; return }
+        let payment = adopt_value(a.p,v)
+        earn(mut a.lab,payment)
+        a.dish.released += 1
+        a.dish.slots[a.picked] = 0
+        a.picked = SLOTS
+        a.confirm_pet = false
+        a.save = true
+        sound(mut a,3)
+    }
+}
+
+fn active_pal(r: Canvas, mut a: Session, x: i32, y: i32) {
+    let id = a.dish.chosen
+    if id==0 || a.circus.left>0.0 || a.circus.encore>0.0 { return }
+    let t = time(a)
+    let left = x+76+rounded(7.0*(t*2.7).sin())
+    let top = y+120-rounded(11.0*(t*3.0).sin().abs())
+    let pet = joined(b"Pet ",SPECIMENS[id-1].name)
+    let hot = zone(mut a,PET_PAT,x+70,y+101,47,50,pet.bytes)
+    oval(r,left+18,y+154,14,2,SHADE)
+    put(r,a.art.pals[id-1],left,top-if hot { 4 } else { 0 },39,39)
+    if a.dish.affection<=0.0 {
+        put(r,a.art.icons[HEART],left+13,top-12,16,16)
+    }
+}
+
+fn result_time(a: Session) -> bool { a.age-a.merge_time<1.6 && a.merge_spot<SLOTS }
+
+fn slot(r: Canvas, mut a: Session, x: i32, y: i32, size: i32, at: u64) {
+    let piece = a.dish.slots[at]
+    let selected = a.picked==at
+    let pick = if a.picked<SLOTS { a.dish.slots[a.picked] } else { 0 }
+    let glow = !selected && combine(pick,piece)>0
+    let hot = zone(mut a,PET_SLOT+at.to_i32(),x,y,size,size,if piece>0 { SPECIMENS[piece-1].name } else { b"Empty slot" })
+    let recent = result_time(a) && at==a.merge_spot
+    let rim = if selected { GOLD } else if glow { if piece==pick { MINT } else { LILAC } } else if recent { WHITE } else if hot { ICE } else { 0x364c70u32 }
+    soft(r,x,y,size-2,size-2,rim)
+    rect(r,x+3,y+3,size-8,size-8,if piece==0 { 0x192f4bu32 } else { 0x233555u32 })
+    if piece==0 {
+        if hot || a.picked<SLOTS {
+            let at = x+size/2-1
+            let mid = y+size/2-1
+            box(r,at-4,mid-1,10,2,STEEL)
+            box(r,at,mid-5,2,10,STEEL)
+        }
+        return
+    }
+    let elapsed = a.age-a.merge_time
+    let offset = if a.prefs.motion && recent && elapsed<0.42 {
+        rounded(8.0*(elapsed*16.0).sin()*(1.0-elapsed/0.42))
+    } else { 0 }
+    let bob = if selected || glow || hot { rounded(2.0*(time(a)*7.0).sin())-2 } else { 0 }
+    let scale = size-10+offset
+    let left = x+4-offset/2
+    let top = y+2+bob-offset/2
+    put(r,a.art.pals[piece-1],left,top,scale,scale)
+    let level = integer(stage_of(piece))
+    let dot = if a.portrait { 17 } else { 14 }
+    rect(r,x+size-dot-4,y+size-dot-4,dot,dot,pet_bg(family_of(piece)))
+    middle(r,x+size-dot/2-4,y+size-dot-1,level.bytes,INK,LABEL)
+    if glow { put(r,a.art.icons[if piece==pick { BOLT } else { STAR }],x+3,y+3,14,14) }
+    if recent && a.new_pet {
+        glint(r,x+10,y+9,4,GOLD)
+        glint(r,x+size-12,y+15,4,WHITE)
+    }
+}
+
+fn pods_button(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32) {
+    let room = slot_for(a.dish)<SLOTS
+    let full = a.dish.pods>=1.0
+    let hot = zone(mut a,ROLL_POD,x,y,w,h,b"Open a pod")
+    capsule(r,x,y,w,h,if !room || !full { FROST } else if hot { LEMON } else { GOLD },WHITE,if full && room { AMBER } else { STEEL })
+    let s = smaller(39,h-6)
+    put(r,a.art.pals[a.dish.next-1],x+5,y+h/2-s/2,s,s)
+    let label = if !room { joined(b"Board full",b"") } else if !full { joined(b"In ",clock((1.0-a.dish.pods)*POD_SECONDS).bytes) }
+        else { tag(b"Open   x",a.dish.pods.to_u64(),b"") }
+    fit(r,x+s+8,y+(h-SIZES[font_id(r,BOLD)]*3/8)/2-4,w-s-12,label.bytes,INK,BOLD,false)
+    counter(r,x+s+8,y+h-11,w-s-18,5,if a.dish.pods==DISPENSER { 1.0 } else { a.dish.pods%1.0 },NAVY,JADE,MINT)
+}
+
+fn pals_view(r: Canvas, mut a: Session) {
+    let w = window(r,mut a,b"Petri Pals",TUBE,392,606)
+    let mobile = a.portrait
+    let x = w.x+12
+    let y = w.y+if mobile { 61 } else { 50 }
+    let wide = w.w-24
+    let active = a.picked<SLOTS && a.dish.slots[a.picked]>0
+    let sum = count(a.dish.found)
+    let step = if mobile { 80 } else { 57 }
+    let bx = if mobile { w.cx-2*step+1 } else { x+7 }
+    let by = y+if mobile { 47 } else { 40 }
+    let title = tag(b"Book   ",sum,b"/32")
+    let hint = if result_time(a) && a.new_pet { joined(b"Found ",SPECIMENS[a.pet_id-1].name) }
+        else if active { joined(b"Pick a match or a free spot",b"") }
+        else if a.dish.merges<=1 { joined(b"Tap two matching pals",b"") }
+        else { joined(b"Mix colors at the same level",b"") }
+    fit(r,x+2,y+9,wide-117,hint.bytes,if a.new_pet && result_time(a) { PINE } else { INK },BOLD,false)
+    button(r,mut a,BOOK_OF_PALS,x+wide-106,y,106,if mobile { 37 } else { 29 },title.bytes,MINT)
+    soft(r,bx-6,by-6,step*4+10,step*4+10,NIGHT)
+    for k in 0..SLOTS { slot(r,mut a,bx+(k%4).to_i32()*step,by+(k/4).to_i32()*step,step,k) }
+    let id = a.pet_id
+    let type = SPECIMENS[id-1]
+    let perk = pal_bonus(id)
+    let level = tag(b"Lv. ",stage_of(id),b"")
+    let p = if mobile { x } else { x+247 }
+    let top = if mobile { by+4*step+14 } else { by-5 }
+    let span = if mobile { wide } else { wide-247 }
+    let size = if mobile { 75 } else { 77 }
+    let center = if mobile { p+size/2+6 } else { p+span/2 }
+    soft(r,p,top,span,if mobile { 88 } else { 173 },pet_bg(family_of(id)))
+    let rise = rounded(3.0*(time(a)*3.9).sin())
+    oval(r,center,top+size-2,23,4,if family_of(id)==0 { PINK } else { STEEL })
+    put(r,a.art.pals[id-1],center-size/2,top+3+rise,size,size)
+    let middle = if mobile { p+size+20 } else { center }
+    let title_y = top+if mobile { 12 } else { 86 }
+    fit(r,middle,title_y,if mobile { 186 } else { span-10 },type.name,INK,TITLE,!mobile)
+    fit(r,middle,title_y+22,if mobile { 174 } else { span-9 },perk.bytes,PINE,BOLD,!mobile)
+    let equip = if a.dish.chosen==id { b"Retire" } else { b"Bring along" }
+    if mobile {
+        right(r,p+span-12,top+12,level.bytes,MID,BOLD)
+        button(r,mut a,PET_BUDDY,middle,top+50,span-size-35,34,equip,WHITE)
+    } else {
+        chip(r,p+3,top+4,level.bytes,NAVY)
+        button(r,mut a,PET_BUDDY,p+6,top+133,span-12,32,equip,WHITE)
+    }
+    let bottom = w.bottom-if mobile { 66 } else { 57 }
+    let pw = if mobile { 158 } else { span }
+    let px = if mobile { x } else { p }
+    pods_button(r,mut a,px,if mobile { bottom } else { top+182 },pw,if mobile { 50 } else { 48 })
+    let start = if mobile { x+pw+6 } else { x }
+    let length = if mobile { wide-pw-6 } else { 239 }
+    if active {
+        let label = amount(if a.confirm_pet { b"Sure? +" } else { b"Release +" },adopt_value(a.p,id),b"")
+        button(r,mut a,RELEASE_PAL,start,bottom,length,if mobile { 50 } else { 41 },label.bytes,if a.confirm_pet { PINK } else { FROST })
+    } else {
+        let line = if a.dish.merges==0 { b"Match twins to level up. Bonks and time refill your pods." } else { type.line }
+        let _ = paragraph(r,start+2,bottom+1,length-5,line,MID,SMALL)
+    }
+    if !mobile {
+        let output = tag(b"Output +",sum-3,b"%")
+        fit(r,center,bottom+5,span,output.bytes,PINE,BOLD,true)
+        middle(r,center,bottom+24,b"1% per new pal",MID,LABEL)
+    }
+}
+
+fn guide_view(r: Canvas, mut a: Session) {
+    let w = window(r,mut a,b"Pal book",BOOK,394,531)
+    let mobile = a.portrait
+    let step = if mobile { 43 } else { 46 }
+    let left = w.cx-4*step
+    let top = w.y+if mobile { 67 } else { 51 }
+    for i in 0..CREATURES {
+        let x = left+(i%8).to_i32()*step
+        let y = top+(i/8).to_i32()*step
+        let known = a.dish.found[i]
+        let hot = zone(mut a,PAL_CARD+i.to_i32(),x,y,step-1,step-1,if known { SPECIMENS[i].name } else { b"Undiscovered" })
+        soft(r,x,y,step-2,step-2,if a.pet_id==i+1 { AMBER } else if hot { COBALT } else { STEEL })
+        rect(r,x+2,y+2,step-6,step-6,if known { pet_bg(i/8) } else { NAVY })
+        if known {
+            put(r,a.art.pals[i],x+3,y+2,step-8,step-8)
+            if a.dish.chosen==i+1 { put(r,a.art.icons[HEART],x+1,y+1,13,13) }
+        } else {
+            let level = integer(i%8+1)
+            middle(r,x+step/2-1,y+step/2-6,level.bytes,ALLOY,BOLD)
+        }
+    }
+    let id = a.pet_id
+    let info = SPECIMENS[id-1]
+    let known = a.dish.found[id-1]
+    let start = top+step*4+if mobile { 16 } else { 9 }
+    let x = w.x+16
+    let span = w.w-32
+    let level = tag(b"Level ",stage_of(id),b"")
+    let title = if known { joined(info.name,b"") } else { joined(b"Missing pal",b"") }
+    text(r,x,start,title.bytes,INK,TITLE)
+    right(r,x+span,start+2,level.bytes,MID,BOLD)
+    let message = if known { info.line } else if family_of(id)==3 { b"Combine two different colors of the same level. Gold pals grow with their twins." } else { b"Merge two identical pals from the previous level in this row." }
+    let _ = paragraph(r,x,start+if mobile { 32 } else { 22 },span,message,MID,BODY)
+    let bottom = w.bottom-if mobile { 66 } else { 49 }
+    let boost = if known { pal_bonus(id) } else { tag(b"Output +",count(a.dish.found)-3,b"%") }
+    text(r,x,bottom-24,boost.bytes,PINE,BOLD)
+    let amount = ratio(count(a.dish.found),CREATURES)
+    right(r,x+span,bottom-24,amount.bytes,MID,BOLD)
+    let half = (span-5)/2
+    let h = if mobile { 48 } else { 36 }
+    button(r,mut a,VIEW_ALL_PALS,x,bottom,if known { half } else { span },h,b"Board",FROST)
+    if known { button(r,mut a,PET_BUDDY,x+span-half,bottom,half,h,if a.dish.chosen==id { b"Retire" } else { b"Bring along" },MINT) }
+}

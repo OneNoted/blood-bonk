@@ -1,0 +1,79 @@
+namespace bonk
+
+struct Run {
+    lab: Lab = Lab {}
+    seconds: u64 = 0
+    inputs: u64 = 0
+}
+
+fn invest(mut lab: Lab, p: Power) -> bool {
+    let pick = STUDIES
+    let best = 0.0
+    for i in 0..STATIONS {
+        let q = quote(lab, p, DATA, i, 1)
+        if q.cost > lab.drops || q.amount == 0 { continue }
+        let count = lab.owned[i]
+        let value = p.each[i] / q.cost
+        if next_milestone(count) == count+1 { value *= (count+2).to_f64() }
+        if pick == STUDIES || value > best {
+            pick = i
+            best = value
+        }
+    }
+    let queue = pending(lab, DATA)
+    if queue.n > 0 && DATA.studies[queue.ids[0]].cost <= lab.drops {
+        return investigate(mut lab, DATA, queue.ids[0])
+    }
+    if pick >= STATIONS { return false }
+    if lab.owned[pick] > 4 && best < p.rate / hi(1.0, lab.drops) * 0.18 { return false }
+    purchase(mut lab, p, DATA, pick, 1) > 0
+}
+
+fn fast_forward(mut run: Run, seconds: u64, taps: u64, step: u64, skilled: bool) {
+    let p = output(run.lab, DATA)
+    let target = run.seconds + seconds
+    while run.seconds < target {
+        let tick = minimum(target-run.seconds,step)
+        for k in 0..tick {
+            if taps>0 {
+                for j in 0..taps {
+                    let _ = bonk(mut run.lab,p)
+                    advance(mut run.lab,p,1.0/taps.to_f64())
+                }
+            } else { advance(mut run.lab,p,1.0) }
+        }
+        run.seconds += tick
+        if run.lab.taps > 0 && visit(mut run.lab,tick.to_f64()) && skilled { let _ = gold(mut run.lab, p) }
+        if run.seconds % 3 == 0 || step >= 3 {
+            let kit = awaiting(run.lab, MAIL)
+            if kit < REVIEWS {
+                let pick = if kit == 1 || kit == 3 || kit == 4 || kit == 8 { 2u64 } else { 1u64 }
+                let _ = reply(mut run.lab, MAIL, kit, pick)
+            }
+            if run.lab.peak < p.rate { run.lab.peak = p.rate }
+            let _ = claim(mut run.lab, JOBS)
+            if invest(mut run.lab, p) { run.inputs += 1 }
+            p = output(run.lab, DATA)
+        }
+    }
+}
+
+@export("columns")
+fn columns() -> u32 { (STATIONS+8).to_u32() }
+
+@export("simulate")
+fn simulate(mut r: Run, mut stats: [f64], time: u32, taps: u32, step: u32, skilled: bool) {
+    if stats.len<STATIONS+8 || step==0 || taps>10 { return }
+    if time == 0 { r = Run {} }
+    fast_forward(mut r, time.to_u64(), taps.to_u64(), step.to_u64(), skilled)
+    let p = output(r.lab, DATA)
+    stats[0] = r.seconds.to_f64()
+    stats[1] = r.lab.lifetime
+    stats[2] = p.rate
+    stats[3] = p.tap
+    stats[4] = r.lab.order.to_f64()
+    stats[5] = r.inputs.to_f64()
+    stats[6] = r.lab.studies.to_f64()
+    stats[7] = r.lab.drops
+    for i in 0..STATIONS { stats[8+i] = r.lab.owned[AISLE[i]].to_f64() }
+}

@@ -1,0 +1,297 @@
+namespace bonk
+
+fn seal_color(i: u64) -> u32 {
+    let colors: [u32;8] = [PINK,MINT,ICE,LILAC,LEMON,SEAFOAM,0xffac79,0xff927d]
+    colors[CONTACTS[i].author]
+}
+
+fn postmark(r: Canvas, a: Session, i: u64, x: i32, y: i32, size: i32) {
+    let hues: [u32;4] = [PINK,LEMON,ICE,MINT]
+    let back = if a.box.letters[i].phase==FILED { hues[i%4] } else { seal_color(i) }
+    soft(r,x,y,size,size,NAVY)
+    rect(r,x+1,y+1,size-2,size-2,WHITE)
+    rect(r,x+3,y+3,size-6,size-6,back)
+    let k = 4
+    while k+3<size {
+        box(r,x+k,y,2,2,NAVY)
+        box(r,x+k,y+size-2,2,2,NAVY)
+        box(r,x,y+k,2,2,NAVY)
+        box(r,x+size-2,y+k,2,2,NAVY)
+        k += 5
+    }
+    let symbol: [u64;8] = [TUBE,BOLT,PAD,BOOK,SOUND,HEART,KEY,DROP]
+    let award: [u64;THREADS] = [TUBE,1,2,3,4,6,9,10,12,14,CLIP,5,7,SOUND,BOOK,KEY,8,HEART,11,STAR,13,HELP,BOX,DROP,FLOPPY,PAD,1,GOLDIE]
+    let pic = if a.box.letters[i].phase==FILED { award[i] } else { symbol[CONTACTS[i].author] }
+    if CONTACTS[i].author==1 && a.box.letters[i].phase!=FILED { put(r,a.art.dax,x+4,y+4,size-8,size-8) }
+    else if i==26 || (i==12 && a.box.letters[i].phase!=FILED) { put(r,a.art.gear[1],x+4,y+4,size-8,size-8) }
+    else if a.box.letters[i].phase==FILED && ((i>0 && i<10) || i==11 || i==12 || i==16 || i==18 || i==20) {
+        put(r,a.art.gear[pic],x+4,y+4,size-8,size-8)
+    } else { put(r,a.art.icons[pic],x+4,y+4,size-8,size-8) }
+}
+
+fn since(elapsed: f64) -> Label {
+    if elapsed<60.0 { return joined(b"Now",b"") }
+    if elapsed<3600.0 { return tag(b"",(elapsed/60.0).to_u64(),b"m") }
+    if elapsed<86400.0 { return tag(b"",(elapsed/3600.0).to_u64(),b"h") }
+    tag(b"",(elapsed/86400.0).to_u64(),b"d")
+}
+
+fn mail_item(r: Canvas, mut a: Session, i: u64, x: i32, y: i32, w: i32, h: i32) {
+    let item = CONTACTS[i]
+    let v = a.box.letters[i]
+    let name = joined(sender(i),b", ")
+    add(mut name,item.subject)
+    let marked = v.phase==DELIVERED
+    let hot = zone(mut a,OPEN_MAIL+i.to_i32(),x,y,w,h,name.bytes)
+    let fill = if hot { WHITE } else if marked { 0xfff0b4 } else if !v.read { SEAFOAM } else { FOG }
+    soft(r,x,y,w,h,if hot { PINE } else { MID })
+    rect(r,x+1,y+1,w-2,h-2,if hot { JADE } else { ALLOY })
+    rect(r,x+1,y+1,w-2,h-4,fill)
+    let s = h-14
+    postmark(r,a,i,x+8,y+6,s)
+    if !v.read {
+        oval(r,x+9+s,y+7,5,5,WHITE)
+        oval(r,x+9+s,y+7,4,4,RED)
+    }
+    let left = x+s+16
+    let right = x+w-10
+    let age = since(a.box.now-v.stamp)
+    let tint = if marked { WINE } else if v.phase==FILED { MID } else if v.read { COBALT } else { PINE }
+    let line = y+if a.portrait { 6 } else { 8 }
+    text(r,left,line,sender(i),tint,BOLD)
+    right(r,right,line+1,age.bytes,MID,LABEL)
+    let edge = right-width(r,age.bytes,LABEL)-12
+    if v.phase==ASSIGNED {
+        let job = mail_task(i,v.choice)
+        let done = ratio(v.progress,job.n)
+        right(r,edge,line+1,done.bytes,PINE,LABEL)
+        let len = if a.portrait { 32 } else { 26 }
+        counter(r,edge-width(r,done.bytes,LABEL)-len-5,line+3,len,6,v.progress.to_f64()/job.n.to_f64(),DUSK,MINT,ICE)
+    } else {
+        let note = if v.phase==POSTED { b"Typing..." } else if marked { b"Collect!" }
+            else if v.phase==FILED { b"Filed" } else if v.read { b"Reply" } else { b"New" }
+        right(r,edge,line+1,note,if marked || (v.phase==INCOMING && !v.read) { RUBY } else { MID },LABEL)
+    }
+    let name = if v.phase>=ASSIGNED { joined(b"Re. ",item.subject) } else { joined(item.subject,b"") }
+    fit(r,left,y+25,right-left,name.bytes,INK,if v.read { BODY } else { BOLD },false)
+}
+
+fn mail_list(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32) {
+    let q = folder(a.box,a.sub)
+    let n = maximum(1,(q.size+4)/5)
+    a.page2 = minimum(a.page2,n-1)
+    let third = (w-22)/3
+    let open = folder(a.box,0)
+    let tasks = folder(a.box,1)
+    let tab = if a.portrait { 36 } else { 30 }
+    for i in 0..3 {
+        let label = if i==0 { tag(b"Inbox ",open.size,b"") }
+            else if i==1 { tag(b"Tasks ",tasks.size,b"") }
+            else { tag(b"Filed ",a.box.posted,b"") }
+        button(r,mut a,MAIL_FILTER+i.to_i32(),x+8+i.to_i32()*(third+3),y,third,tab,label.bytes,if a.sub==i { MINT } else { FROST })
+    }
+    let top = y+tab+5
+    let step = if a.portrait { 49 } else { 51 }
+    let size = minimum(5,q.size-5*a.page2)
+    for k in 0..size {
+        let i = q.ids[k+5*a.page2]
+        mail_item(r,mut a,i,x+8,top+k.to_i32()*step,w-16,step-3)
+    }
+    if size==0 {
+        let img = if a.sub==1 { CLIP } else if a.sub==2 { BOX } else { LETTER }
+        put(r,a.art.icons[img],x+w/2-24,top+36,48,48)
+        let note = if a.sub==1 { b"Reply to a letter to get a task." }
+            else if a.sub==2 { b"Collect a parcel to file the thread." } else { b"Caught up. Even the spam is asleep." }
+        middle(r,x+w/2,top+100,note,INK,BODY)
+    }
+    if size<4 && n==1 && a.sub!=2 {
+        let bottom = y+h-92
+        soft(r,x+9,bottom,w-18,77,NAVY)
+        let number = ratio(a.box.posted,THREADS)
+        text(r,x+21,bottom+9,b"Stamp book",LEMON,BOLD)
+        right(r,x+w-21,bottom+10,number.bytes,WHITE,BOLD)
+        let book = folder(a.box,2)
+        let places = if a.portrait { 8u64 } else { 6u64 }
+        for j in 0..places {
+            let at = x+14+(w-28)*j.to_i32()/places.to_i32()+((w-28)/places.to_i32()-34)/2
+            if j<book.size {
+                let i = book.ids[j]
+                let _ = zone(mut a,OPEN_MAIL+i.to_i32(),at,bottom+31,34,36,CONTACTS[i].subject)
+                postmark(r,a,i,at,bottom+32,34)
+            } else {
+                soft(r,at,bottom+32,34,34,STEEL)
+                rect(r,at+1,bottom+33,32,32,0x243050)
+                box(r,at+13,bottom+48,8,1,STEEL)
+                box(r,at+16,bottom+45,1,8,STEEL)
+            }
+        }
+    }
+    pager(r,mut a,x+9,y+h-if a.portrait { 37 } else { 31 },w-18,a.page2,n,true)
+}
+
+fn answer_box(r: Canvas, mut a: Session, i: u64, x: i32, y: i32, w: i32, h: i32, first: bool) {
+    let id = if first { REPLY } else { REPLY+1 }
+    let letter = CONTACTS[i]
+    let words = if first { letter.left } else { letter.right }
+    let effect = if i<REVIEWS {
+        if first { MAIL[i].yes_effect } else { MAIL[i].no_effect }
+    } else { if first { letter.task1.label } else { letter.task2.label } }
+    let desc = joined(words,b". ")
+    add(mut desc,effect)
+    let hot = zone(mut a,id,x,y,w,h,desc.bytes)
+    let top = y+if a.held==id { 2 } else { 0 }
+    capsule(r,x,top,w,h+y-top,if hot { SEAFOAM } else { WHITE },WHITE,if hot { JADE } else { STEEL })
+    let start = x+30
+    arrow(r,x+16,top+h/2-2,1,5,if hot { PINE } else { COBALT })
+    fit(r,start,top+7,w-38,words,INK,TITLE,false)
+    fit(r,start,top+if a.portrait { 29 } else { 25 },w-38,effect,if i<REVIEWS { PINE } else { MID },BOLD,false)
+}
+
+fn conversation(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32) {
+    let i = a.sheet
+    let v = a.box.letters[i]
+    let letter = CONTACTS[i]
+    let mobile = a.portrait
+    let first = v.choice==1
+    let left = x+16
+    let right = x+w-16
+    let edge = y+h-11
+    let size = if mobile { 39 } else { 35 }
+    postmark(r,a,i,left,y+6,size)
+    text(r,left+size+9,y+8,sender(i),INK,TITLE)
+    let age = since(a.box.now-v.stamp)
+    right(r,right,y+10,age.bytes,MID,LABEL)
+    let tag = if i<REVIEWS { b"Director's review" } else if v.phase==DELIVERED { b"Parcel enclosed" }
+        else if v.phase==FILED { b"Filed" } else { b"Lab mail" }
+    text(r,left+size+9,y+if mobile { 30 } else { 26 },tag,if i<REVIEWS { RUBY } else { PINE },LABEL)
+    let y1 = y+size+17
+    let end = paragraph(r,left,y1,right-left,thread_body(a,i),INK,BODY)
+    if v.phase==INCOMING {
+        let height = if mobile { 52 } else { 46 }
+        let bottom = edge-height*2-5
+        let space = bottom-23-end
+        if space>33 { enclosure(r,a,i,x+w/2,end+space/2,smaller(45,space-3)) }
+        text(r,left,bottom-20,if i<REVIEWS { b"Reply for a permanent perk" } else { b"Reply to take the job" },MID,BOLD)
+        answer_box(r,mut a,i,left-4,bottom,w-24,height,true)
+        answer_box(r,mut a,i,left-4,bottom+height+5,w-24,height,false)
+        return
+    }
+    let answered = joined(b"You    ",if first { letter.left } else { letter.right })
+    let bar = if mobile { 27 } else { 23 }
+    let bubble = smaller(w-28,width(r,answered.bytes,BOLD)+20)
+    let edge_x = right-bubble+3
+    soft(r,edge_x,end+5,bubble,bar,COBALT)
+    fit(r,edge_x+9,end+if mobile { 12 } else { 11 },bubble-18,answered.bytes,WHITE,BOLD,false)
+    let response_y = end+bar+14
+    if v.phase==POSTED {
+        let typing = joined(sender(i),b" is typing")
+        for j in 0..(1+(time(a)*4.0).to_u64()%3) { letter(mut typing,'.') }
+        text(r,left,response_y,typing.bytes,MID,BOLD)
+    } else {
+        let reply = if first { letter.response1 } else { letter.response2 }
+        let _ = paragraph(r,left,response_y,right-left,reply,PINE,BODY)
+    }
+    let job = mail_task(i,v.choice)
+    if v.phase==FILED {
+        let pay = amount(b"Received  +",v.reward,b" drops")
+        let top = edge-77
+        postmark(r,a,i,left,top,36)
+        fit(r,left+45,top+1,w-74,pay.bytes,PINE,BOLD,false)
+        let effect = if i<REVIEWS { if first { MAIL[i].yes_effect } else { MAIL[i].no_effect } } else { b"Stamp collected" }
+        text(r,left+45,top+19,effect,MID,BOLD)
+        button(r,mut a,MAIL_FLAIR,left-4,edge-34,w-24,34,if a.box.flair==i { b"Take stamp off monitor" } else { b"Stick on monitor" },MINT)
+        return
+    }
+    let block = if mobile { 87 } else { 83 }
+    let top = edge-block
+    if i<REVIEWS && v.phase!=DELIVERED {
+        let power = if first { MAIL[i].yes_effect } else { MAIL[i].no_effect }
+        let title = joined(b"Active    ",power)
+        right(r,right,y+if mobile { 30 } else { 26 },title.bytes,PINE,LABEL)
+    }
+    let counter = ratio(v.progress,job.n)
+    let done = v.phase==DELIVERED
+    fit(r,left,top,right-left-width(r,counter.bytes,LABEL)-7,job.label,INK,BOLD,false)
+    right(r,right,top+2,counter.bytes,MID,LABEL)
+    counter(r,left,top+if mobile { 21 } else { 18 },w-32,9,v.progress.to_f64()/job.n.to_f64(),NAVY,JADE,MINT)
+    if done {
+        let reward = amount(b"Open parcel   +",gratuity(a.p,i).ceil(),b" drops")
+        button(r,mut a,MAIL_GET,left-4,edge-41,w-24,41,reward.bytes,GOLD)
+    } else {
+        let proportion = (w-30)/3
+        button(r,mut a,MAIL_PIN,left-4,edge-39,proportion,39,if a.box.tracked==i { b"Unpin" } else { b"Pin" },FROST)
+        let label = if job.kind==.Dress { b"Open wardrobe" } else if job.kind==.Wins || job.kind==.Tests || job.kind==.Spin || job.kind==.Sort || job.kind==.Recall || job.kind==.Perfect { b"Go to trials" } else { b"Back to lab" }
+        button(r,mut a,MAIL_GO,left+proportion+2,edge-39,w-30-proportion,39,label,MINT)
+    }
+}
+
+fn inbox(r: Canvas, mut a: Session) {
+    let x = if a.portrait { 8 } else { 386 }
+    let y = if a.portrait { 390 } else { 54 }
+    let w = if a.portrait { 368 } else { 284 }
+    let h = if a.portrait { 365 } else { 368 }
+    let head = if a.portrait { 46 } else { 39 }
+    if a.sheet>THREADS { voice_screen(r,mut a,x,y,w,h,head); return }
+    let list = a.sheet>=THREADS
+    card(r,x,y,w,h,if list { PANEL } else { FOG },WHITE,DUSK)
+    rect(r,x+2,y+2,w-4,head-2,NAVY)
+    if list {
+        put(r,a.art.icons[LETTER],x+12,y+7,head-14,head-14)
+        text(r,x+head+6,y+(head-11)/2,b"Inbox",WHITE,TITLE)
+        let ww = if a.portrait { 154 } else { 121 }
+        button(r,mut a,CHANNEL,x+w-head-ww-5,y+5,ww,head-10,if unseen(a)<REELS { b"New voice notes" } else { b"Voice notes" },if unseen(a)<REELS { MINT } else { FROST })
+    } else {
+        let back = zone(mut a,MAIL_BACK,x+3,y+3,head-2,head-6,b"Back to inbox")
+        arrow(r,x+14,y+head/2-1,-1,7,if back { GOLD } else { WHITE })
+        fit(r,x+head,y+(head-11)/2,w-2*head-6,CONTACTS[a.sheet].subject,WHITE,TITLE,false)
+    }
+    square(r,mut a,CLOSE,ESC,x+w-head+1,y+5,head-10,b"Close inbox",false)
+    if list { mail_list(r,mut a,x,y+head+5,w,h-head-5) }
+    else { conversation(r,mut a,x,y+head,w,h-head) }
+}
+
+fn enclosure(r: Canvas, a: Session, i: u64, x: i32, y: i32, size: i32) {
+    let stamps: [u64;THREADS] = [DROP,1,0,3,7,6,9,2,12,14,1,5,1,SOUND,BOOK,KEY,8,HEART,11,STAR,13,HELP,BOX,DROP,FLOPPY,PAD,1,HEART]
+    let gear = i>0 && i<13 || i==16 || i==18 || i==20 || i==26
+    let peak = rounded(1.6*(time(a)*3.2).sin())
+    let y0 = y+peak-size/2
+    let icon = if gear { a.art.gear[stamps[i]] } else { a.art.icons[stamps[i]] }
+    oval(r,x,y+size/2-3,size/2+3,3,ALLOY)
+    if i==0 {
+        put(r,a.art.faces[0],x-size/2,y0,size,size)
+        let red = [0x940d3cu32,RED,POPPY,PINK]
+        for j in 0..4 {
+            let at = x+size/2+4+8*j.to_i32()
+            let top = y+7-j.to_i32()*3
+            rect(r,at,top,10,10,INK)
+            rect(r,at+1,top+1,8,8,red[j])
+        }
+    } else if i==27 { put(r,a.art.faces[3],x-size/2,y0,size,size) }
+    else { put(r,icon,x-size/2,y0,size,size) }
+    glint(r,x-size/2-10,y-8,4+peak,AMBER)
+    glint(r,x+size/2+7,y-14,4-peak,LAGOON)
+}
+
+fn pinned(r: Canvas, mut a: Session, x: i32, y: i32) {
+    let i = a.box.tracked
+    if i>=THREADS || a.screen!=.Floor { return }
+    let v = a.box.letters[i]
+    if v.phase!=ASSIGNED && v.phase!=DELIVERED && v.phase!=POSTED { return }
+    let done = v.phase==DELIVERED
+    let job = mail_task(i,v.choice)
+    let label = if done { joined(b"Parcel from ",sender(i)) } else { joined(job.label,b"   ") }
+    if !done { add(mut label,ratio(v.progress,job.n).bytes) }
+    let w = smaller(240,width(r,label.bytes,LABEL)+38)
+    let left = x+180-w/2
+    let top = y+154
+    let hot = zone(mut a,OPEN_MAIL+i.to_i32(),left,top-2,w,32,label.bytes)
+    soft(r,left,top,w,28,NIGHT)
+    rect(r,left+2,top+2,w-4,24,if done { GOLD } else if hot { COBALT } else { NAVY })
+    put(r,a.art.icons[if done { BOX } else { LETTER }],left+5,top+4,18,18)
+    fit(r,left+26,top+if a.portrait { 8 } else { 9 },w-32,label.bytes,if done { INK } else { WHITE },LABEL,false)
+    if !done { counter(r,left+3,top+23,w-6,4,v.progress.to_f64()/job.n.to_f64(),INK,JADE,MINT) }
+    if done { return }
+    let t = rounded(2.0*(time(a)*5.0).sin())
+    if job.kind==.Pulse { arrow(r,x+83+t,y+51,-1,7,INK); arrow(r,x+83+t,y+51,-1,5,GOLD) }
+    if job.kind==.Valve { arrow(r,x+289+t,y+98,1,7,INK); arrow(r,x+289+t,y+98,1,5,GOLD) }
+}

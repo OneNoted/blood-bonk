@@ -1,0 +1,339 @@
+namespace bonk
+
+const STOPS: u64 = 24
+const SOUVENIRS: u64 = 48
+
+struct Outing {
+    stop: [u8]
+    story: [u8]
+    a: [u8]
+    b: [u8]
+    first: [u8]
+    second: [u8]
+    prize_a: [u8]
+    prize_b: [u8]
+}
+
+struct Journey {
+    phase: u32 = 0
+    destination: u64 = 0
+    remaining: f64 = 0.0
+    duration: f64 = 0.0
+    choice: u64 = 0
+    pay: f64 = 0.0
+    new: bool = false
+    stops: [bool;SOUVENIRS] = [false;SOUVENIRS]
+    completed: u64 = 0
+    savings: f64 = 0.0
+}
+
+const ROUTES: [Outing;STOPS] = [
+    Outing {
+        stop:b"Lost property"
+        story:b"Keith finds a very expensive hairpiece on the bus. A little label on the inside says 'If found, please do not announce it.'"
+        a:b"Make an announcement", b:b"Keep it warm"
+        first:b"Six men stand up at once. They agree to split custody and never speak of this."
+        second:b"By the time you get back, it has knitted a tiny jumper for Keith."
+        prize_a:b"Six-way comb", prize_b:b"Hairy jumper"
+    },
+    Outing {
+        stop:b"The break room"
+        story:b"The fridge light is still on when the door closes. There's a small party in there. Keith's name is on the list."
+        a:b"Join the party", b:b"Cut the power"
+        first:b"The yoghurt is doing a surprisingly good robot. The robot is doing a worrying yoghurt."
+        second:b"The cheese starts glowing. This is a separate issue."
+        prize_a:b"VIP wristband", prize_b:b"Luminous brie"
+    },
+    Outing {
+        stop:b"Payroll"
+        story:b"Payroll refuses to pay Keith without proof of a spine. The senior management team has gone very quiet."
+        a:b"Point at management", b:b"Borrow a backbone"
+        first:b"The policy is rescinded so fast it makes a little whistling noise."
+        second:b"An anatomy model lends him one. Keith has to sit very upright on the way home."
+        prize_a:b"Deleted policy", prize_b:b"Spare vertebra"
+    },
+    Outing {
+        stop:b"Main Street"
+        story:b"A busker is playing eleven flasks at once. The last one's been singing the same word for nine blocks."
+        a:b"Give them a tip", b:b"Finish the song"
+        first:b"The busker tips the hat back. The hat is the twelfth member and does percussion."
+        second:b"Keith sings the final note. The parking meters spit out all their change."
+        prize_a:b"Drum hat", prize_b:b"Loose change"
+    },
+    Outing {
+        stop:b"Forehead Plaza"
+        story:b"There's a gathering of the Bald of Directors. Nobody has brought a projector screen. Everyone looks at the chairman."
+        a:b"Dim the lights", b:b"Hand out sunglasses"
+        first:b"The quarterly results look outstanding on his forehead. There is room for next quarter too."
+        second:b"The glare can still be seen from space. Two lost ships have made it safely to shore."
+        prize_a:b"Wide slide", prize_b:b"Lighthouse permit"
+    },
+    Outing {
+        stop:b"Open late"
+        story:b"Kit has been waiting outside a shop marked OPEN for three days. It only opens when you stop observing it."
+        a:b"Look away", b:b"Send in Keith"
+        first:b"While nobody is looking, the shop buys Kit a small gift and pops it through the letterbox."
+        second:b"Keith fits under the door. He comes back wearing a uniform. He's been there for years."
+        prize_a:b"Mystery parcel", prize_b:b"Employee pin"
+    },
+    Outing {
+        stop:b"Pump station"
+        story:b"A heart the size of a cottage needs a jump-start. The neighbours are trying to think of something embarrassing."
+        a:b"Show old photos", b:b"Invite its crush"
+        first:b"It remembers the side fringe and restarts instantly. The neighbourhood loses two windows."
+        second:b"The centrifuge arrives in a bow tie. The heart skips a beat. Then several more. Then they're dancing."
+        prize_a:b"Old fringe", prize_b:b"Tiny bow tie"
+    },
+    Outing {
+        stop:b"The red line"
+        story:b"A platelet is holding the train doors open for a friend. The friend is still on the phone at home."
+        a:b"Help hold the door", b:b"Send a taxi"
+        first:b"The doors are now permanently bonded. The train has been reclassified as a platform."
+        second:b"The taxi arrives inside the train. Keith folds up the receipt and uses it as a bed."
+        prize_a:b"Platform plaque", prize_b:b"King-size receipt"
+    },
+    Outing {
+        stop:b"Number 404"
+        story:b"The bus stops outside a house that isn't there. Somebody inside is complaining about the noise."
+        a:b"Ring the bell", b:b"Leave a note"
+        first:b"A dog that isn't there bites the seat out of a pair of trousers Keith isn't wearing."
+        second:b"An invisible hand gives back a correction. You've misspelled 'inconvenience' again."
+        prize_a:b"Imaginary trousers", prize_b:b"Red pencil"
+    },
+    Outing {
+        stop:b"The neck"
+        story:b"A mosquito pilot has parked across two spaces. She says the other five legs need somewhere to go."
+        a:b"Offer valet parking", b:b"Write a ticket"
+        first:b"Keith lands the mosquito at gate B. The passengers applaud. Most of them are inside the pilot."
+        second:b"She appeals on the grounds that she was hovering. The judge would like to know how she got in here."
+        prize_a:b"Pilot wings", prize_b:b"Hover clause"
+    },
+    Outing {
+        stop:b"Marrow county"
+        story:b"The mine has struck funny bone. The foreman is unable to issue a coherent safety briefing."
+        a:b"Tell a worse joke", b:b"Tickle the wall"
+        first:b"Keith reads out a library of dad jokes. Production resumes. Several miners ask to go home."
+        second:b"The mountain rolls onto its side. A whole village has to scoot over."
+        prize_a:b"Groan gauge", prize_b:b"Small mountain"
+    },
+    Outing {
+        stop:b"Moon customs"
+        story:b"Customs asks Keith if he's carrying any liquids. He asks for a definition of 'carrying'."
+        a:b"Declare everything", b:b"Use the green lane"
+        first:b"After eleven forms and a short interview, Keith is granted a permit to transport himself."
+        second:b"The inspector scans him and asks if he can do the same trick with duty-free perfume."
+        prize_a:b"Self permit", prize_b:b"Eau de Keith"
+    },
+    Outing {
+        stop:b"Mare Lunaris"
+        story:b"There's a beach on the red moon. A lone intern has been waiting for the tide since the lab opened."
+        a:b"Move the Earth", b:b"Bring a bucket"
+        first:b"The tide comes in. So does the Earth. The intern is delighted to finally see a familiar face."
+        second:b"The intern tips it over and declares the beach open. There is a queue for the bucket."
+        prize_a:b"Earth magnet", prize_b:b"Pocket tide"
+    },
+    Outing {
+        stop:b"Orbital diner"
+        story:b"A chef in zero gravity is chasing a fried egg around the dining room. It has a head start of six months."
+        a:b"Intercept with toast", b:b"Let it hatch"
+        first:b"Breakfast is served at orbital velocity. Everyone gets a very thin slice."
+        second:b"A small chicken floats out and orders its mother a coffee."
+        prize_a:b"Fast toast", prize_b:b"Space chick"
+    },
+    Outing {
+        stop:b"Release window"
+        story:b"The window opens next week. There's a queue of future Kits outside, all claiming to be the one who shipped."
+        a:b"Check their hair", b:b"Ask for a demo"
+        first:b"Sorted chronologically by forehead. Turns out two of them were the same Kit in different lighting."
+        second:b"Every Kit has a different cable. Nobody has the adapter."
+        prize_a:b"Precision ruler", prize_b:b"Rare dongle"
+    },
+    Outing {
+        stop:b"Yesterday"
+        story:b"Keith meets his younger self at a bus stop. Little Keith would like to know if he grows up to be a horse."
+        a:b"Tell the truth", b:b"Whinny"
+        first:b"He takes it very well. He was mostly worried about learning to tie four shoes."
+        second:b"The timeline splits. Somewhere a very small horse is telling this story."
+        prize_a:b"Untied lace", prize_b:b"Tiny saddle"
+    },
+    Outing {
+        stop:b"The first bug"
+        story:b"The first ever computer bug is sitting at a cafe, quietly trying to enjoy a sandwich."
+        a:b"Ask for an autograph", b:b"Pick up the bill"
+        first:b"It walks across the page, leaving a beautifully reproducible set of steps."
+        second:b"It thanks you and immediately orders the same sandwich again."
+        prize_a:b"Signed traceback", prize_b:b"Second sandwich"
+    },
+    Outing {
+        stop:b"Next Tuesday"
+        story:b"A crowd is waiting for all the things you've borrowed from next Tuesday. One of them is next Tuesday."
+        a:b"Offer Wednesday", b:b"Return the afternoon"
+        first:b"They accept. Wednesday has filed a complaint with the weekend."
+        second:b"It still smells of the lab. Tuesday promises to hang it outside for a bit."
+        prize_a:b"Spare weekday", prize_b:b"Sun-dried hour"
+    },
+    Outing {
+        stop:b"Plasma pier"
+        story:b"Every star on the pier has a little QR code taped to it. Someone has put the night sky on a subscription."
+        a:b"Start a free trial", b:b"Use the old sky"
+        first:b"The moon texts you six times before sunrise. It really wants to know why you cancelled."
+        second:b"The old sky has fewer stars, but there's a very satisfying clunk when you turn it on."
+        prize_a:b"Three free stars", prize_b:b"Sky switch"
+    },
+    Outing {
+        stop:b"The naming office"
+        story:b"dax is down to his last unused noun. If you say it out loud someone will have to build the product."
+        a:b"Whisper it", b:b"Swallow the noun"
+        first:b"A prototype ships in the time it takes to draw breath. He's back at the dictionary."
+        second:b"Keith burps out an entire project. We regret to announce a new package manager."
+        prize_a:b"Unused adjective", prize_b:b"Box of verbs"
+    },
+    Outing {
+        stop:b"Event horizon"
+        story:b"The bus is halfway into a black hole. According to the driver, this means they're exactly on schedule."
+        a:b"Pull the cord", b:b"Sit near the back"
+        first:b"The bell rings for a thousand years. The driver claims he didn't hear it."
+        second:b"Keith arrives before he gets on. He saves himself a seat by the window."
+        prize_a:b"Long bell", prize_b:b"Reserved seat"
+    },
+    Outing {
+        stop:b"Small universe"
+        story:b"There's a whole lab inside a drop of blood. Inside its smallest drop is an even smaller lab, asking for funding."
+        a:b"Approve the grant", b:b"Request a sample"
+        first:b"The money is divided up among infinite labs. Everyone buys a fraction of a stapler."
+        second:b"The bus arrives in a padded envelope. You are on it."
+        prize_a:b"Half a staple", prize_b:b"Stamp of yourself"
+    },
+    Outing {
+        stop:b"The last stop"
+        story:b"The driver has reached the edge of the universe. A bored teenager in a vest is asking if anyone wants to go round again."
+        a:b"Buy a return", b:b"Ask what's outside"
+        first:b"The return ticket unfolds all the way back to the first stop. Keith begins rolling it up."
+        second:b"A slightly larger teenager in a slightly larger vest."
+        prize_a:b"Very long ticket", prize_b:b"Safety vest"
+    },
+    Outing {
+        stop:b"Home"
+        story:b"Globert is asleep at the window. He has waited up every night to see if the bus lights would come round the corner."
+        a:b"Ring the bell", b:b"Carry him upstairs"
+        first:b"Globert wakes up and spots Keith. For a moment, absolutely everything in the lab is the right size."
+        second:b"Keith carries him one drop at a time. It takes all night. Neither of them minds."
+        prize_a:b"Porch light", prize_b:b"Bedtime story"
+    }
+]
+
+fn travel_time(d: u64) -> f64 {
+    let mins: [f64;STOPS] = [12.0,30.0,45.0,75.0,105.0,150.0,240.0,330.0,450.0,600.0,780.0,960.0,1200.0,1500.0,1950.0,2400.0,3300.0,4200.0,5400.0,6900.0,8400.0,10800.0,14400.0,18000.0]
+    mins[d]
+}
+
+fn visited(j: Journey, dest: u64) -> bool { j.stops[dest*2] || j.stops[dest*2+1] }
+
+fn frontier(j: Journey) -> u64 {
+    for k in 0..STOPS { if !visited(j,k) { return k } }
+    STOPS-1
+}
+
+fn travel_valid(j: Journey) -> bool {
+    if j.phase>3 || j.destination>=STOPS || j.choice>1 || j.completed>1000000000 { return false }
+    if !valid_number(j.remaining) || !valid_number(j.duration) || !valid_number(j.pay) || !valid_number(j.savings) { return false }
+    if j.destination>frontier(j) || j.remaining>j.duration || j.duration>travel_time(j.destination) { return false }
+    if j.phase==1 && j.remaining==0.0 || j.phase==3 && !j.stops[j.destination*2+j.choice] { return false }
+    true
+}
+
+fn fare_time(j: Journey, stop: u64) -> f64 {
+    travel_time(stop)*(if visited(j,stop) { 0.4 } else { 1.0 })
+}
+
+fn leave(mut j: Journey, stop: u64) -> bool {
+    if stop>=STOPS || stop>frontier(j) || j.phase!=0 { return false }
+    j.phase = 1
+    j.duration = fare_time(j,stop)
+    j.remaining = j.duration
+    j.destination = stop
+    j.pay = 0.0
+    j.savings = 0.0
+    true
+}
+
+fn ride(mut j: Journey, seconds: f64, boost: bool) -> bool {
+    if j.phase!=1 || seconds<=0.0 { return false }
+    let distance = lo(j.remaining,seconds)
+    if boost { j.savings += distance }
+    j.remaining -= distance
+    if j.remaining>0.0 { return false }
+    j.phase = 2
+    true
+}
+
+fn check_bus(mut a: Session, seconds: f64, boost: bool) {
+    if !ride(mut a.trip,seconds,boost) { return }
+    a.save = true
+    if a.screen!=.Trip {
+        let name = joined(b"Keith arrived!   ",ROUTES[a.trip.destination].stop)
+        alert(mut a,name.bytes)
+        sound(mut a,7)
+    } else { sound(mut a,4) }
+}
+
+fn pick_stop(mut j: Journey, stop: u64) {
+    if stop>=STOPS || stop>frontier(j) || j.phase==1 || j.phase==2 { return }
+    j.phase = 0
+    j.duration = 0.0
+    j.destination = stop
+    j.remaining = 0.0
+    j.pay = 0.0
+    j.savings = 0.0
+    j.new = false
+}
+
+fn trip_pay(p: Power, seconds: f64) -> f64 {
+    let payout = lo(5400.0,lo(7.0,seconds*0.5)+seconds*0.28)
+    (hi(p.rate,p.tap)*payout).ceil()
+}
+
+fn souvenir(mut j: Journey, p: Power, choice: u64) -> bool {
+    if j.phase!=2 || choice>1 { return false }
+    let id = j.destination*2+choice
+    j.phase = 3
+    j.choice = choice
+    j.new = !j.stops[id]
+    j.stops[id] = true
+    j.completed += 1
+    j.pay = trip_pay(p,j.duration)
+    true
+}
+
+fn postcard_power(mut p: Power, j: Journey) {
+    let taps = 1.0
+    let passive = 1.0
+    for i in 0..STOPS {
+        if j.stops[i*2] { taps += 0.02 }
+        if j.stops[i*2+1] { passive += 0.02 }
+    }
+    p.tap *= taps
+    p.rate *= passive
+    for i in 0..STATIONS { p.each[i] *= passive }
+}
+
+test "all field trips can be finished in both directions with exactly one reward per stop" {
+    let j = Journey {}
+    assert !leave(mut j,1)
+    for k in 0..STOPS {
+        for side in 0..2 {
+            assert leave(mut j,k)
+            assert !leave(mut j,k)
+            assert !ride(mut j,1.0,true)
+            assert !souvenir(mut j,Power {},side)
+            assert ride(mut j,1.0e6,false)
+            assert souvenir(mut j,Power {},side)
+            assert !souvenir(mut j,Power {},side)
+            assert travel_valid(j)
+            assert j.new && j.pay>0.0
+            j.phase = 0
+        }
+    }
+    assert count(j.stops)==48
+    assert frontier(j)==23
+}

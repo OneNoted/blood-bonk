@@ -1,0 +1,115 @@
+namespace bonk
+
+fn publish_view(r: Canvas, mut a: Session) {
+    let w = window(r,mut a,b"Wards & publishing",BOOK,363,512)
+    let x = w.x+13
+    let y = w.y+if a.portrait { 65 } else { 51 }
+    let wide = w.w-26
+    let l = a.lab
+    let yield = yield_for(l.run)
+    let can = a.sheet<=l.papers+1
+    let reward = if yield == 0 { b"Publish at 1B drops this shift" } else { b"Ready for peer review!" }
+    text(r,x,y+3,reward,INK,BOLD)
+    let mark = number(l.run)
+    right(r,x+wide,y+3,mark.bytes,PINE,BOLD)
+    counter(r,x,y+23,wide,10,l.run/PAPER_GOAL,INK,JADE,MINT)
+    let hint = if yield > 0 { tag(b"+",yield,b" citations. Each adds 10% output forever.") }
+        else { joined(b"Publish to earn citations. Each adds 10% output forever.",b"") }
+    let _ = paragraph(r,x,y+42,wide,hint.bytes,MID,BODY)
+    let theme = RESIDENCY[a.sheet]
+    let top = y+if a.portrait { 94 } else { 69 }
+    let h = if a.portrait { 184 } else { 122 }
+    soft(r,x,top,wide,h,INK)
+    rect(r,x+2,top+2,wide-4,h-4,0x283656)
+    let icon = if l.cleared[a.sheet] { CHECK } else if can { BOLT } else { LOCK }
+    put(r,a.art.icons[icon],x+9,top+9,20,20)
+    text(r,x+37,top+12,theme.title,WHITE,TITLE)
+    if a.sheet == l.ward { right(r,x+wide-12,top+14,b"HERE",MINT,LABEL) }
+    else if !can {
+        let needed = tag(b"Paper ",a.sheet,b"")
+        right(r,x+wide-12,top+14,needed.bytes,ALLOY,LABEL)
+    }
+    let task = joined(b"Goal   ",theme.task)
+    text(r,x+12,top+if a.portrait { 47 } else { 36 },task.bytes,LEMON,BOLD)
+    let _ = paragraph(r,x+12,top+if a.portrait { 75 } else { 56 },wide-24,theme.rule,ICE,BODY)
+    text(r,x+12,top+h-25,if l.cleared[a.sheet] { b"Cleared    +25% output" } else { b"First clear    +25% output" },MINT,LABEL)
+    pager(r,mut a,x,top+h+3,wide,a.sheet,WARDS,true)
+    let low = w.bottom-if a.portrait { 65 } else { 53 }
+    let hh = if a.portrait { 48 } else { 38 }
+    if yield>0 && can {
+        let label = joined(b"Publish to ",theme.title)
+        button(r,mut a,CONTINUE,x,low,wide,hh,label.bytes,GOLD)
+    } else {
+        button(r,mut a,BLUEPRINT,x,low,wide,hh,b"View grants",MINT)
+    }
+}
+
+fn grant_view(r: Canvas, mut a: Session) {
+    let l = a.lab
+    let w = window(r,mut a,b"Research grants",BOOK,374,525)
+    let x = w.x+12
+    let y = w.y+if a.portrait { 65 } else { 52 }
+    let wide = w.w-24
+    let title = tag(b"",l.unspent,b" citations to spend")
+    text(r,x,y+1,title.bytes,PINE,BOLD)
+    let total = tag(b"Bonus +",l.citations*10,b"%")
+    right(r,x+wide,y+1,total.bytes,MID,BOLD)
+    let h = if a.portrait { 61 } else { 41 }
+    for i in 0..PERKS {
+        let top = y+24+h*i.to_i32()
+        let cost = l.grants[i]+1
+        let live = cost<=5 && cost<=l.unspent
+        soft(r,x,top,wide,h-3,ALLOY)
+        rect(r,x+1,top+1,wide-2,h-6,WHITE)
+        let label = topic(i)
+        let grant = tag(b"",cost,b" pt")
+        if live {
+            let _ = zone(mut a,GRANT+i.to_i32(),x,top,wide,h-3,label)
+            capsule(r,x+wide-58,top+(h-29)/2-2,52,29,GOLD,LEMON,AMBER)
+        }
+        let status = if cost>5 { joined(b"MAX",b"") } else { grant }
+        middle(r,x+wide-33,top+(h-10)/2-2,status.bytes,if live { INK } else { MID },BOLD)
+        text(r,x+9,top+6,label,INK,BOLD)
+        for k in 0..5 {
+            rect(r,x+wide-121+k.to_i32()*10,top+7,8,7,if k<l.grants[i] { JADE } else { ALLOY })
+        }
+        fit(r,x+9,top+if a.portrait { 31 } else { 21 },wide-70,benefit(i),MID,BODY,false)
+    }
+    let label = if l.papers>0 { b"Back to the lab" } else { b"How to publish" }
+    button(r,mut a,if l.papers>0 { CONTINUE } else { PRESTIGE },x,w.bottom-if a.portrait { 57 } else { 46 },wide,if a.portrait { 43 } else { 33 },label,MINT)
+}
+
+fn confirmation(r: Canvas, mut a: Session) {
+    let publish = a.screen==.Confirm
+    let reset = a.screen==.Restart
+    let title = if publish { b"Submit paper?" } else if reset { b"Erase this lab?" } else { b"Import a lab?" }
+    let w = window(r,mut a,title,if publish { BOOK } else { FLOPPY },254,362)
+    let x = w.x+17
+    let y = w.y+if a.portrait { 75 } else { 61 }
+    let wide = w.w-34
+    let main = if publish { joined(b"Next shift   /   ",RESIDENCY[a.sheet].title) }
+        else if reset { joined(b"Permanent reset",b"") } else { joined(b"Replace progress",b"") }
+    text(r,x,y,main.bytes,if publish { PINE } else { RUBY },TITLE)
+    let detail = if publish { b"Start over with no drops, gear or research. Keep Kit's replies, orders, badges, outfits, trials and all permanent bonuses." }
+        else if reset { b"This clears your progress here and on the next cloud sync. You keep your Lab ID and online scores." }
+        else { b"A valid .bonk file replaces this lab and syncs to your Lab ID. Your online scores stay the same." }
+    let _ = paragraph(r,x,y+31,wide,detail,INK,BODY)
+    if publish {
+        let payout = tag(b"Reward   +",yield_for(a.lab.run),b" citations")
+        text(r,x,w.bottom-if a.portrait { 103 } else { 85 },payout.bytes,PINE,BOLD)
+    } else {
+        button(r,mut a,SETTINGS+5,x,w.bottom-if a.portrait { 119 } else { 100 },wide,if a.portrait { 43 } else { 35 },b"Export current lab",FROST)
+    }
+    let half = (wide-7)/2
+    let top = w.bottom-if a.portrait { 66 } else { 56 }
+    button(r,mut a,CANCEL,x,top,half,41,b"Cancel",FROST)
+    let name = if publish { b"Publish" } else if reset { b"Erase lab" } else { b"Choose file" }
+    if reset && a.scene_age<=1.0 {
+        let left = x+half+7
+        capsule(r,left,top,half,41,FROST,WHITE,ALLOY)
+        middle(r,left+half/2,top+11,name,MID,BOLD)
+        counter(r,left+11,top+28,half-22,5,a.scene_age,ALLOY,RUBY,PINK)
+    } else {
+        button(r,mut a,CONTINUE,x+half+7,top,half,41,name,if reset { PINK } else { GOLD })
+    }
+}

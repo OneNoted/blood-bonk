@@ -1,0 +1,47 @@
+namespace bonk
+
+fn reports_view(r: Canvas, mut a: Session) {
+    let v = a.experiments
+    let types = count(v.slides)
+    let w = window(r,mut a,b"Theranos results",TUBE,384,491)
+    let left = w.x+12
+    let width = w.w-24
+    let y = w.y+if a.portrait { 61 } else { 51 }
+    let top = y+if a.portrait { 39 } else { 28 }
+    let found = ratio(types,SPECIES)
+    add(mut found,b" types")
+    let bonus = amount(b"Gear +",types.to_f64()*1.5,b"%")
+    text(r,left+2,y+5,found.bytes,INK,TITLE)
+    right(r,left+width-2,y+5,bonus.bytes,PINE,TITLE)
+    let cell = width/5
+    let dy = if a.portrait { 61 } else { 48 }
+    for i in 0..SPECIES {
+        let x = left+(i%5).to_i32()*cell
+        let up = top+(i/5).to_i32()*dy
+        let words = SLIDES[i].label
+        let open = v.slides[i]
+        let active = open && i==a.sheet
+        let hot = if open { zone(mut a,SAMPLE+i.to_i32(),x,up,cell-3,dy-4,words) } else { false }
+        let color = if active { GOLD } else if hot { SEAFOAM } else if open { WHITE } else { FROST }
+        capsule(r,x,up,cell-3,dy-4,color,WHITE,if active { AMBER } else { STEEL })
+        let cx = x+cell/2-2
+        if open {
+            put(r,a.art.icons[DROP],cx-8,up+if a.portrait { 7 } else { 4 },16,16)
+            middle(r,cx,up+if a.portrait { 30 } else { 22 },words,INK,TITLE)
+        } else { middle(r,cx,up+dy/2-9,b"?",MID,TITLE) }
+    }
+    let base = top+4*dy+5
+    soft(r,left,base,width,w.bottom-base-12,NAVY)
+    let id = a.sheet
+    let ready = v.printing<=0.0 && a.lab.owned[15]>0
+    let message = if a.lab.owned[15]==0 { joined(b"Buy a box",b"") } else if ready { joined(b"Ready",b"") } else { clock(v.printing) }
+    right(r,left+width-12,base+11,message.bytes,LEMON,BOLD)
+    if types>0 && v.slides[id] {
+        let label = joined(b"Blood type   ",SLIDES[id].label)
+        text(r,left+12,base+10,label.bytes,MINT,TITLE)
+        let _ = paragraph(r,left+12,base+if a.portrait { 40 } else { 31 },width-24,SLIDES[id].joke,WHITE,BODY)
+    } else {
+        text(r,left+12,base+10,b"One drop",MINT,TITLE)
+        let _ = paragraph(r,left+12,base+if a.portrait { 40 } else { 31 },width-24,b"Tap the black box beneath the heart monitor. Each new type adds 1.5% to gear output.",WHITE,BODY)
+    }
+}

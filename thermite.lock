@@ -1,0 +1,18 @@
+{
+  "id": "prj_d91fba87",
+  "name": "blood-bonk",
+  "thermite": "0.0.4",
+  "backend": "local",
+  "plugins": {
+    "thermite:build": {
+      "name": "build",
+      "version": "0.0.4",
+      "hash": "sha256:b7ce7627e7fbd57300998173af1a92334a6b58f427ff9994dd682e1f236efd34"
+    },
+    "thermite:command": {
+      "name": "command",
+      "version": "0.0.4",
+      "hash": "sha256:48115e2afe4bf0b62c92062169e9b30b80b0bb36bca1389a9d22cca8cfcb1b86"
+    }
+  }
+}

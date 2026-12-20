@@ -1,0 +1,148 @@
+namespace league
+
+struct Profile {
+    id: u32 = 0
+    day: u32 = 0
+    event: u32 = 0
+    life: u32 = 0
+    today: u32 = 0
+    given: u32 = 0
+    last: f64 = 0.0
+    credit: f64 = 12.0
+    card: bonk.Identity = bonk.Identity {}
+}
+
+fn rank(mut table: bonk.Table, id: u32, score: u32, card: bonk.Identity) {
+    let at = bonk.LEADERS
+    for i in 0..bonk.LEADERS {
+        if table.list[i].id == id { at = i; break }
+    }
+    if at == bonk.LEADERS {
+        if score <= table.list[bonk.LEADERS - 1].score { return }
+        at -= 1
+    }
+    while at > 0 && table.list[at-1].score < score {
+        table.list[at] = table.list[at-1]
+        at -= 1
+    }
+    table.list[at] = bonk.Place { id, score, card }
+}
+
+fn advance(mut board: bonk.Board, mut player: Profile, time: u32, online: u32) {
+    let day = time / 86400
+    let event = time / bonk.ROUND_SECONDS
+    if board.day != day {
+        board.day = day
+        board.today = bonk.Table {}
+    }
+    if board.event != event {
+        board.event = event
+        board.total = 0
+        board.donors = 0
+        board.target = 120 + 60 * online
+        board.drive = bonk.Table {}
+    }
+    if player.day != day {
+        player.day = day
+        player.today = 0
+    }
+    if player.event != event {
+        player.event = event
+        player.given = 0
+    }
+}
+
+fn credit(mut p: Profile, now: f64, requested: u32) -> u32 {
+    if requested == 0 || requested > 32 { return 0 }
+    let elapsed = if p.last > 0.0 { bonk.hi(0.0, now-p.last) } else { 0.0 }
+    let available = bonk.lo(28.0, p.credit + elapsed * 10.0)
+    let accepted = if requested.to_f64() <= available { requested } else { available.floor().to_u32() }
+    if accepted == 0 { return 0 }
+    p.credit = available - accepted.to_f64()
+    p.last = bonk.hi(now, p.last)
+    accepted
+}
+
+fn record(mut b: bonk.Board, mut p: Profile, n: u32, time: u32) {
+    if n == 0 { return }
+    if p.given == 0 { b.donors += 1 }
+    let v = if bonk.drive_boost(time) { n*2 } else { n }
+    p.today += n
+    if p.life <= 4294967263u32 { p.life += n }
+    p.given += v
+    b.total += v
+    rank(mut b.today, p.id, p.today,p.card)
+    rank(mut b.best, p.id, p.life,p.card)
+    rank(mut b.drive, p.id, p.given,p.card)
+}
+
+@export("board_size")
+fn board_size() -> i32 { bonk.BOARD_SIZE }
+
+@export("profile_size")
+fn profile_size() -> i32 { bonk.PROFILE_SIZE }
+
+@export("news_size")
+fn news_size() -> i32 { bonk.NEWS_SIZE }
+
+@export("open")
+fn open(mut board: bonk.Board, mut p: Profile, mut news: bonk.News, seed: u32, now: f64, online: u32, taps: u32, hello: bool) -> u32 {
+    let changed = 0u32
+    let time = now.to_u32()
+    if p.id == 0 {
+        p = Profile { id: seed | 1u32, card: bonk.Identity { emblem: seed%bonk.FACES } }
+        changed = 1
+    }
+    if board.event != time/bonk.ROUND_SECONDS { changed = changed | 2 }
+    advance(mut board, mut p, time, online)
+    let previous = bonk.tier(board)
+    let n = credit(mut p, now, taps)
+    if n > 0 {
+        record(mut board, mut p, n, time)
+        changed = changed | 3
+    }
+    if previous != bonk.tier(board) { changed = changed | 4 }
+    news = bonk.News { board, hello, connected: online, time, id: p.id, today: p.today, life: p.life, given: p.given, taps: n, card: p.card }
+    changed
+}
+
+@export("presence")
+fn presence(mut n: bonk.News, count: u32) {
+    n.hello = false
+    n.taps = 0
+    n.connected = count
+}
+
+test "rank changes never duplicate a lab" {
+    let t = bonk.Table {}
+    for i in 1..13 { rank(mut t,i.to_u32(),i.to_u32(),bonk.Identity {}) }
+    assert t.list[0].id == 12 && t.list[7].id == 5
+    rank(mut t,5,21,bonk.Identity {})
+    assert t.list[0].id == 5 && t.list[1].id == 12 && t.list[7].id == 6
+    rank(mut t,1,1,bonk.Identity {})
+    assert t.list[7].id == 6
+}
+
+test "a drive rolls over separately from daily and lifetime scores" {
+    let b = bonk.Board {}
+    let p = Profile {}
+    let n = bonk.News {}
+    let _ = open(mut b,mut p,mut n,107,90001.0,1,12,true)
+    assert n.today == 12 && n.life == 12 && n.given > 0
+    let _ = open(mut b,mut p,mut n,107,90301.0,2,0,false)
+    assert n.given == 0 && b.total == 0 && b.donors == 0
+    assert b.today.list[0].score == 12
+    let _ = open(mut b,mut p,mut n,107,172801.0,1,0,false)
+    assert n.life == 12 && b.best.list[0].score == 12 && n.today == 0
+    assert b.today.list[0].score == 0
+}
+
+test "server controls the pace even across a reconnect" {
+    let p = Profile {}
+    assert credit(mut p, 5.0, 32) == 12
+    assert credit(mut p, 5.0, 10) == 0
+    assert credit(mut p, 4.0, 1) == 0
+    assert credit(mut p, 5.5, 32) == 5
+    assert credit(mut p, 60.0, 99999) == 0
+    assert credit(mut p, 60.0, 30) == 28
+}

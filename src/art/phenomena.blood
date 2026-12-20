@@ -1,0 +1,174 @@
+namespace bonk
+
+fn halo(r: Canvas, cx: i32, cy: i32, distance: i32, width: i32, color: u32) {
+    for k in 0..(2*distance+1).to_u64() {
+        let v = k.to_i32()-distance
+        let span = rounded(((distance*distance-v*v).to_f64()).sqrt())
+        box(r,cx+v,cy-span,1,width,color)
+        box(r,cx+v,cy+span-width+1,1,width,color)
+    }
+}
+
+fn horizon_view(r: Canvas, a: Session, x: i32, y: i32) {
+    let dst = target(r,a.art.stage)
+    let t = time(a)
+    let cx = 180
+    let cy = 91
+    let bg = [0x100f27u32,0x15132f,0x211836,0x2a193e,0x401c4d,0x252044]
+    for j in 0..6 {
+        let n = j.to_i32()
+        box(dst,0,n*16,360,188-32*n,bg[j])
+    }
+    for j in 0..126 {
+        let angle = j.to_f64()*2.378+t*0.095
+        let distance = 227.0-(t*(8.0+(j%8).to_f64())+j.to_f64()*227.19493)%159.0
+        let xx = cx+rounded((angle+1.57).sin()*distance)
+        let yy = cy+rounded(angle.sin()*distance)
+        let hue = if j%3==0 { LILAC } else if j%3==1 { ICE } else { WHITE }
+        if j%11==0 { glint(dst,xx,yy,2,hue) }
+        else { pixel(dst,xx,yy,hue) }
+    }
+    let glow = [0x482148u32,0x75314c,0xa43545,0xca5037,0xf78538,0xffb03e,0xffdf7c,0xfff3c1,0xfd972c,0x842648,0x2a1530,NIGHT]
+    for j in 0..12 {
+        let v = 99-j.to_i32()*3
+        oval(dst,cx,cy,v,v,glow[j])
+    }
+    oval(dst,cx,cy,64,64,0x0d0a22)
+    halo(dst,cx,cy,72,1,PINK)
+    for k in 0..100 {
+        let a = k.to_f64()*82.1+t*1.7
+        let d = 72.0+(k%17).to_f64()*0.9
+        let xx = cx+rounded((a+1.57).sin()*d)
+        let yy = cy+rounded(a.sin()*d)
+        let color = if k%2==0 { LEMON } else { WHITE }
+        line(dst,xx,yy,xx-rounded(a.sin()*3.0),yy+rounded((a+1.57).sin()*3.0),color)
+    }
+    for k in 0..360 {
+        let n = k.to_i32()
+        let offset = n-cx
+        let centre = cy+6-offset/6
+        let bend = rounded(25.0*(1.0-offset.to_f64().abs()/179.0))
+        let top = centre-bend
+        let bottom = centre+bend
+        let spread = 8+rounded(8.0*(1.0-offset.to_f64().abs()/179.0))
+        if n<114 || n>245 {
+            box(dst,n,top-spread/2,1,spread,0x9c3546)
+            box(dst,n,top-spread/4,1,spread/2,0xf18a46)
+        }
+        let end = if n<116 || n>243 { bottom } else { cy+rounded(27.0*(1.0-offset.to_f64().abs()/179.0))-offset/6 }
+        box(dst,n,end-spread,1,spread*2,0x76314a)
+        box(dst,n,end-spread*3/4,1,spread*3/2,0xcc4a39)
+        box(dst,n,end-spread/2,1,spread,0xf7863c)
+        box(dst,n,end-spread/4,1,spread/2,0xffd359)
+        box(dst,n,end-1,1,3,LEMON)
+        if (k.to_f64()+t*220.0)%61.0<17.0 { box(dst,n,end+1,1,1,WHITE) }
+        if (k.to_f64()+t*120.0)%91.0<51.0 { pixel(dst,n,end+spread-2,AMBER) }
+    }
+    for k in 0..9 {
+        let angle = k.to_f64()*0.698+t*1.55
+        let px = cx+rounded(148.0*(angle+1.57).sin())
+        let py = cy+rounded(65.0*angle.sin())-(px-cx)/6
+        let size = 14+rounded(7.0*angle.sin())
+        let id = (k*2+a.lab.demos.to_u64())%STATIONS
+        put(dst,a.art.gear[id],px-size/2,py-size/2,size,size)
+    }
+    put(r,a.art.stage,x,y,360,188)
+}
+
+fn arrowhead(r: Canvas, x: i32, y: i32, angle: f64, color: u32) {
+    let cos = (angle+1.57079633).sin()
+    let sin = angle.sin()
+    for i in 0..2 {
+        let rim = if i==0 { 2 } else { 0 }
+        let col = if i==0 { INK } else { color }
+        for k in 0..20 {
+            let at = k.to_i32()
+            let size = if k<14 { at/2 } else { 2 }
+            let px = x+rounded(at.to_f64()*cos)
+            let py = y+rounded(at.to_f64()*sin)
+            for u in 0..(size*2+1).to_u64() {
+                let v = (u.to_i32()-size).to_f64()
+                box(r,px-rounded(v*sin)-rim,py+rounded(v*cos)-rim,2+rim*2,2+rim*2,col)
+            }
+        }
+    }
+    box(r,x+rounded(9.0*cos),y+rounded(9.0*sin),2,2,WHITE)
+}
+
+fn draw_agents(r: Canvas, a: Session, x: i32, y: i32) {
+    let t = time(a)
+    let n = cursors(a.experiments)
+    let colors = [MINT,GOLD,ICE,PINK,LILAC,WHITE]
+    for i in 0..n {
+        let angle = i.to_f64()*2.39996+t*0.37
+        let click = (t*3.1+i.to_f64()*2.8).sin()
+        let orbit = hi(0.0,click)*19.0
+        let px = x+180+rounded((66.0-orbit)*(angle+1.57079).sin())
+        let py = y+87+rounded((59.0-orbit)*angle.sin())
+        if click>0.94 { glint(r,px,py,6,LEMON) }
+        arrowhead(r,px,py,angle,colors[i%6])
+    }
+    let label = tag(b"x",n,b"    ")
+    add(mut label,clock(a.experiments.active).bytes)
+    soft(r,x+129,y+159,102,25,INK)
+    middle(r,x+180,y+166,label.bytes,LEMON,BOLD)
+    counter(r,x+135,y+179,90,4,a.experiments.active/AGENT_SECONDS,NAVY,AMBER,GOLD)
+}
+
+fn fissure(r: Canvas, mut a: Session, x: i32, y: i32) {
+    if !has_agi(a.lab) { return }
+    let t = time(a)
+    let ready = a.experiments.rest<=0.0
+    let xx = x+273
+    let yy = y+32
+    if !ready {
+        horizon(r,xx,yy,9,0.0)
+        counter(r,xx-17,yy+12,35,5,1.0-a.experiments.rest/SPIN_UP,INK,VIOLET,LILAC)
+        return
+    }
+    let hot = zone(mut a,DEPLOY_AGI,xx-25,yy-23,50,48,b"Launch the singularity")
+    let reach = if hot { 20 } else { 16+rounded(1.0*(t*4.2).sin()) }
+    for k in 0..7 {
+        let p = k.to_f64()*0.8976+t*1.7
+        glint(r,xx+rounded(22.0*(p+1.57).sin()),yy+rounded(19.0*p.sin()),3,LEMON)
+    }
+    horizon(r,xx,yy,reach,t)
+}
+
+fn little_box(r: Canvas, mut a: Session, x: i32, y: i32) {
+    if a.lab.owned[15]==0 { return }
+    let elapsed = a.age-a.printed
+    let ready = a.experiments.printing<=0.0
+    let left = x+14
+    let ty = y+83
+    let hot = if ready { zone(mut a,RUN_DEMO,left-6,ty-6,57,51,b"Run Theranos demo for one drop") } else { false }
+    let shift = if a.prefs.motion && elapsed<0.7 { rounded((elapsed*38.0).sin()*2.0) } else { 0 }
+    let size = if hot { 47 } else { 43 }
+    oval(r,left+22,ty+40,23,4,SHADE)
+    put(r,a.art.gear[15],left+shift,ty+43-size,size,size)
+    if ready {
+        let gap = rounded((time(a)*3.0).sin()*3.0)
+        put(r,a.art.icons[DROP],left+14,ty-14+gap,17,17)
+        glint(r,left+39,ty+5,4,LEMON)
+    } else {
+        counter(r,left+3,ty+39,36,5,1.0-a.experiments.printing/120.0,NIGHT,JADE,MINT)
+    }
+    if elapsed>=5.0 { return }
+    let grow = if a.prefs.motion { lo(1.0,elapsed*2.7) } else { 1.0 }
+    let height = rounded(grow*67.0)
+    let top = ty+22-height
+    if height<7 { return }
+    rect(r,left+24,top,55,height,INK)
+    rect(r,left+26,top+2,51,height-4,PAPER)
+    for k in 0..8 { box(r,left+28+k.to_i32()*6,top+3,3,2,STEEL) }
+    if height>26 {
+        middle(r,left+51,top+10,b"TYPE",MID,LABEL)
+    }
+    if height>45 {
+        fit(r,left+51,top+25,45,SLIDES[a.experiments.latest].label,RUBY,LARGE,true)
+    }
+    if height>58 {
+        for j in 0..13 { box(r,left+32+3*j.to_i32(),top+45,1+(j.to_i32()%2),8,INK) }
+        box(r,left+28,top+56,45,1,STEEL)
+    }
+}

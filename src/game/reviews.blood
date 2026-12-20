@@ -1,0 +1,114 @@
+namespace bonk
+
+const REVIEWS: u64 = 10
+
+struct Review {
+    threshold: f64
+    title: [u8]
+    letter: [u8]
+    yes: [u8]
+    yes_effect: [u8]
+    yes_reply: [u8]
+    no: [u8]
+    no_effect: [u8]
+    no_reply: [u8]
+}
+
+fn reviews() -> Vec<Review> {
+    [
+        Review {
+            threshold: 25.0, title: b"What type is this?"
+            letter: b"I asked what type the blood was. You wrote 'red'. I spent three years on a type system and you've handed me a crayon."
+            yes: b"Use a type", yes_effect: b"Gear +20%"
+            yes_reply: b"O-positive. Excellent. I have filed a bug against the other seven."
+            no: b"Use a redder crayon", no_effect: b"Bonks +50%"
+            no_reply: b"I hate how well that worked. Send me the hex code."
+        },
+        Review {
+            threshold: 750.0, title: b"Who owns Keith?"
+            letter: b"Your leech has two owners. The compiler says this is impossible. The leech says you and I need to sit down and work out Christmas."
+            yes: b"Give Kit custody", yes_effect: b"Leeches x4"
+            yes_reply: b"He just called me Dad. I'm taking the rest of the day."
+            no: b"Hire a mediator", no_effect: b"Interns x3"
+            no_reply: b"June gave Keith the house. I was still in it."
+        },
+        Review {
+            threshold: 15000.0, title: b"Zero unsafe"
+            letter: b"I am proud to announce the lab contains zero unsafe blocks. Someone has written 'perfectly fine' on the box of loose needles."
+            yes: b"Label the rest", yes_effect: b"Gear -8% cost"
+            yes_reply: b"I see you've labelled the floor 'technically a shelf'. Approved."
+            no: b"Wear two gloves", no_effect: b"Rush lasts +4s"
+            no_reply: b"I meant one on each hand. Too late, the graph went up."
+        },
+        Review {
+            threshold: 180000.0, title: b"Benchmark results"
+            letter: b"The pipette beat the centrifuge by 1.7% in my test. Yes, the test was fitting through a keyhole. Please stop asking."
+            yes: b"Publish the graph", yes_effect: b"Trials pay x2"
+            yes_reply: b"Move the origin up a bit. Now it looks like a cliff. Perfect."
+            no: b"Try a larger keyhole", no_effect: b"Centrifuges x5"
+            no_reply: b"Great. Now I have to fix the door."
+        },
+        Review {
+            threshold: 4.5e6, title: b"A small delay"
+            letter: b"Compiler source drops next week. Before you ask, 'next week' is an expression. I have yet to decide when to evaluate it."
+            yes: b"Wait patiently", yes_effect: b"Away pay +25%"
+            yes_reply: b"Very mature. I have moved the calendar into a private repo."
+            no: b"Use Transfusion", no_effect: b"Bonks +1% of DPS"
+            no_reply: b"You built a whole game with WHAT?"
+        },
+        Review {
+            threshold: 2.1e8, title: b"Self-hosting"
+            letter: b"Good news. The compiler compiles itself. Bad news. The agents have compiled themselves. 73 of them need a place to live."
+            yes: b"Give them a task", yes_effect: b"Agent swarms x4"
+            yes_reply: b"They've started 73 dev servers. All on port 3000."
+            no: b"Rent a house", no_effect: b"Hacker houses x3"
+            no_reply: b"The agents split the rent. Each still needs to raise a pre-seed."
+        },
+        Review {
+            threshold: 1e11, title: b"Typed effects"
+            letter: b"The reactor declares it needs Power, Water and a little kiss on the forehead. I can't find that last capability in std."
+            yes: b"Implement kiss()", yes_effect: b"Reactors x4"
+            yes_reply: b"It blushed. Close the ticket."
+            no: b"Send a heart emoji", no_effect: b"Rush yields +1x"
+            no_reply: b"I put a heart in the standard library. The compiler is in love with a printer."
+        },
+        Review {
+            threshold: 2e14, title: b"No garbage collector"
+            letter: b"When I said we didn't need a garbage collector, I was talking about memory. I can barely open the break room door."
+            yes: b"Take out the bins", yes_effect: b"Gear +35%"
+            yes_reply: b"We found the original intern. Apparently she still works here."
+            no: b"Make the room bigger", no_effect: b"Gold pays x3"
+            no_reply: b"Good. I've added three more rooms to the roadmap."
+        },
+        Review {
+            threshold: 1e18, title: b"Time to ship"
+            letter: b"A future version of me walked in and said the compiler would be out next week. He looked fantastic. Did he say anything about my hair?"
+            yes: b"Ask future Kit", yes_effect: b"AGI next week x5"
+            yes_reply: b"He's asking past Kit. This is going to be recursive."
+            no: b"Ship the hair", no_effect: b"Bonks x2"
+            no_reply: b"It's an experimental feature. Please be gentle with the fringe."
+        },
+        Review {
+            threshold: 1e23, title: b"One last review"
+            letter: b"The singularity simulated a universe in Blood. Someone in there wants to build a programming language. Do we let him?"
+            yes: b"Give him a laptop", yes_effect: b"All output x2"
+            yes_reply: b"He's calling it Blood. Should be out next week."
+            no: b"Give him a crayon", no_effect: b"Singularity x6"
+            no_reply: b"He drew a red dot and called it a type. I think we can go home now."
+        }
+    ]
+}
+
+fn awaiting(lab: Lab, mail: [Review]) -> u64 {
+    for k in 0..mail.len {
+        if mail[k].threshold <= lab.lifetime && lab.replies[k] == 0 { return k }
+    }
+    REVIEWS
+}
+
+fn reply(mut lab: Lab, mail: [Review], index: u64, option: u64) -> bool {
+    if index >= REVIEWS || option == 0 || option > 2 || lab.lifetime < mail[index].threshold { return false }
+    if lab.replies[index] != 0 { return false }
+    lab.replies[index] = option
+    true
+}

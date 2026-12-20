@@ -1,0 +1,201 @@
+namespace bonk
+
+const CREATURES: u64 = 32
+const SLOTS: u64 = 16
+const POD_SECONDS: f64 = 50.0
+const DISPENSER: f64 = 20.0
+
+struct Pal { name: [u8], line: [u8] }
+
+const SPECIMENS: [Pal;CREATURES] = [
+    Pal {name:b"Pip",line:b"Stores oxygen in his cheeks. Tells everyone it's a trumpet."},
+    Pal {name:b"Short Stack",line:b"Three tiny drops posing as an adult to get on the big rides."},
+    Pal {name:b"Mr. Stache",line:b"It's drawn on. Don't say anything, it's his first day."},
+    Pal {name:b"Ankle Bit",line:b"Runs on a low-carb diet of ankles and USB cables."},
+    Pal {name:b"Ruby Ruff",line:b"Barks at the centrifuge. The centrifuge barks back now."},
+    Pal {name:b"Clot Topic",line:b"Started a band to get out of choir practice. Has choir practice twice a week."},
+    Pal {name:b"Seraph",line:b"Once saved a man's life by sitting on his keyboard until he went to bed."},
+    Pal {name:b"Haemperor",line:b"First of his name. Last to leave the buffet."},
+    Pal {name:b"Beep",line:b"A calculator with a very strong opinion about division."},
+    Pal {name:b"Two Factor",line:b"Refuses to blink both eyes until you confirm on your phone."},
+    Pal {name:b"Dial-up",line:b"Somebody picked up the phone and he forgot his entire childhood."},
+    Pal {name:b"Byte Knight",line:b"Armoured by a biscuit tin. Sworn to protect the little paper cups."},
+    Pal {name:b"Pop-up",line:b"Would like to know if you're enjoying the machine that goes ping."},
+    Pal {name:b"Chip DJ",line:b"Dropped the bass. The IT department is looking under the carpet."},
+    Pal {name:b"Propeller",line:b"Hovering at 100% CPU. In every sense of hovering."},
+    Pal {name:b"Mainframe",line:b"Runs the entire hospital. Still has to ask for the Wi-Fi password."},
+    Pal {name:b"Sprig",line:b"We've been watering the wrong end. Seems too polite to tell us."},
+    Pal {name:b"Frogurt",line:b"The only frog with an expiry date. Please keep refrigerated."},
+    Pal {name:b"Pea Brain",line:b"Certified genius. The certificate is also very, very small."},
+    Pal {name:b"Pickleball",line:b"Turns up in a headband at six in the morning. The gym opens at nine."},
+    Pal {name:b"Pesto",line:b"Has had enough of being described as a lovely addition to pasta."},
+    Pal {name:b"Chive Five",line:b"Gives excellent high fives. Uses a different leaf each time."},
+    Pal {name:b"Bean Counter",line:b"Reported an extra bean on the books. It was his reflection."},
+    Pal {name:b"Yggdrip",line:b"A world tree in a paper cup. There's a small civilisation on the rim."},
+    Pal {name:b"Flicker",line:b"The night light is afraid of the dark. We got him a smaller night light."},
+    Pal {name:b"Baldini",line:b"The magnificent. Pulls a hair out of a hat. Just the one."},
+    Pal {name:b"Sunny",line:b"The vitamin department thinks he might be the sun. Don't look."},
+    Pal {name:b"Angel Cake",line:b"Fell from heaven directly into the break room toaster."},
+    Pal {name:b"Yolk Hero",line:b"Walked out of breakfast. Won best supporting egg."},
+    Pal {name:b"Disco Dot",line:b"Took the mirror ball to prom. Never stopped dancing."},
+    Pal {name:b"Saturn",line:b"Put a ring on it. Now stuck in a long engagement with gravity."},
+    Pal {name:b"Stargazer",line:b"The only one who knows who's clicking. Waves at you between frames."}
+]
+
+struct Dish {
+    slots: [u64;SLOTS] = [0,0,0,0,0,1,1,0,0,9,17,0,0,0,0,0]
+    found: [bool;CREATURES] = [true,false,false,false,false,false,false,false,true,false,false,false,false,false,false,false,true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false]
+    chosen: u64 = 0
+    pods: f64 = 6.0
+    next: u64 = 1
+    merges: u64 = 0
+    births: u64 = 0
+    released: u64 = 0
+    affection: f64 = 0.0
+}
+
+fn stage_of(id: u64) -> u64 { (id-1)%8+1 }
+
+fn family_of(id: u64) -> u64 { (id-1)/8 }
+
+fn legitimate(d: Dish) -> bool {
+    if !d.found[0] || !d.found[8] || !d.found[16] { return false }
+    if d.chosen>CREATURES || d.next>CREATURES || d.next==0 || d.merges>1000000000 || d.births>1000000000 { return false }
+    if !valid_number(d.affection) || d.affection>180.0 || !valid_number(d.pods) || d.pods>DISPENSER { return false }
+    if d.chosen>0 && !d.found[d.chosen-1] { return false }
+    for i in 0..SLOTS {
+        let v = d.slots[i]
+        if v>CREATURES || v>0 && !d.found[v-1] { return false }
+    }
+    true
+}
+
+fn pod_bonus(mut d: Dish, n: f64) { d.pods = lo(DISPENSER,d.pods+n) }
+
+fn wait_pods(mut d: Dish, seconds: f64) {
+    pod_bonus(mut d,seconds/POD_SECONDS)
+    d.affection = hi(0.0,d.affection-seconds)
+}
+
+fn combine(first: u64, second: u64) -> u64 {
+    if first==0 || second==0 || first>CREATURES || second>CREATURES { return 0 }
+    let level = stage_of(first)
+    if first==second && level<8 { return first+1 }
+    if first!=second && level==stage_of(second) && family_of(first)!=3 && family_of(second)!=3 { return 24+level }
+    0
+}
+
+fn slot_for(d: Dish) -> u64 {
+    for k in 0..SLOTS { if d.slots[k]==0 { return k } }
+    SLOTS
+}
+
+fn draw_pod(mut d: Dish, mut rng: u32, at: u64) -> u64 {
+    if d.pods<1.0 || at>=SLOTS || d.slots[at]!=0 { return 0 }
+    d.pods -= 1.0
+    d.births += 1
+    let value = d.next
+    d.slots[at] = value
+    d.found[value-1] = true
+    let tier = count(d.found)
+    let roll = random(mut rng,100)
+    let power = if tier>=25 && roll<10 { 3u64 } else if tier>=14 && roll<24 { 2u64 } else { 1u64 }
+    d.next = if d.births<5 { 1+((d.births/2)%3)*8 } else { 8*random(mut rng,3).to_u64()+power }
+    value
+}
+
+fn shift(mut d: Dish, from: u64, to: u64) -> u64 {
+    if from>=SLOTS || to>=SLOTS || from==to || d.slots[from]==0 { return 0 }
+    let first = d.slots[from]
+    let second = d.slots[to]
+    if second==0 {
+        d.slots[to] = first
+        d.slots[from] = 0
+        return first
+    }
+    let product = combine(first,second)
+    if product==0 { return 0 }
+    d.slots[from] = 0
+    d.slots[to] = product
+    d.found[product-1] = true
+    d.merges += 1
+    product
+}
+
+fn pal_bonus(id: u64) -> Label {
+    let n = stage_of(id)
+    match family_of(id) {
+        0 => tag(b"Bonks +",n*5,b"%"),
+        1 => tag(b"Gear output +",n*4,b"%"),
+        2 => tag(b"Gear cost -",n*2,b"%"),
+        _ => tag(b"All output +",n*3,b"%"),
+    }
+}
+
+fn pal_power(mut p: Power, d: Dish) {
+    let finds = count(d.found)
+    let base = 1.0+0.01*(maximum(3,finds)-3).to_f64()
+    let hero = d.chosen
+    let tap = base
+    let gear = base
+    if hero>0 {
+        let n = stage_of(hero).to_f64()
+        let family = family_of(hero)
+        if family==0 { tap *= 1.0+0.05*n }
+        if family==1 { gear *= 1.0+0.04*n }
+        if family==2 { p.discount *= 1.0-0.02*n }
+        if family==3 { gear *= 1.0+0.03*n; tap *= 1.0+0.03*n }
+    }
+    p.tap *= tap
+    p.rate *= gear
+    for i in 0..STATIONS { p.each[i] *= gear }
+}
+
+fn adopt(mut a: Session, id: u64) {
+    if id==0 || id>CREATURES || !a.dish.found[id-1] { return }
+    a.dish.chosen = if a.dish.chosen==id { 0 } else { id }
+    refresh(mut a)
+    sound(mut a,7)
+}
+
+fn cuddle(mut a: Session) {
+    let id = a.dish.chosen
+    if id==0 { return }
+    let p = SPECIMENS[id-1]
+    speak(mut a,p.line)
+    sing(mut a,id)
+    if a.dish.affection<=0.0 {
+        pod_bonus(mut a.dish,1.0)
+        a.dish.affection = 180.0
+        let text = joined(p.name,b" found a pod!")
+        alert(mut a,text.bytes)
+        spray(mut a,111,225,PINK,15,1)
+    } else if a.portrait { change(mut a,.Filed) }
+    a.save = true
+}
+
+test "equal pals grow, other equal tiers make a star and moves preserve the book" {
+    let d = Dish {}
+    assert legitimate(d)
+    assert shift(mut d,5,6)==2
+    assert shift(mut d,9,10)==25
+    assert shift(mut d,10,6)==0
+    assert shift(mut d,6,0)==2 && d.slots[6]==0
+    assert combine(25,1)==0
+    assert combine(25,25)==26
+    assert combine(32,32)==0
+    assert combine(8,24)==32
+    assert count(d.found)==5 && d.merges==2
+    assert legitimate(d)
+}
+
+test "pods fill while away, stop at the limit and never overwrite a friend" {
+    let dish = Dish {}
+    let seed: u32 = 234
+    wait_pods(mut dish,7200.0)
+    assert dish.pods==20.0
+    assert draw_pod(mut dish,mut seed,5)==0 && dish.pods==20.0
+    assert draw_pod(mut dish,mut seed,0)==1 && dish.pods==19.0
+    dish.chosen = 32
+    assert !legitimate(dish)
+}

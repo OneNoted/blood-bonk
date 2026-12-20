@@ -1,0 +1,107 @@
+namespace bonk
+
+const TRACKS: u64 = 8
+const BEATS: u64 = 16
+const SINGERS: u64 = 11
+const ROSTER: [u32;SINGERS] = [POPPY,MINT,LILAC,GOLD,ICE,0x96ed57,0xff9742,0xee90e0,0x3ae3dc,0xff7c6a,0xffda73]
+
+struct Anthem {
+    title: [u8]
+    notes: [u64;BEATS]
+    bpm: u64
+}
+
+const MIXTAPE: [Anthem;TRACKS] = [
+    Anthem {title:b"Bald in A Minor", bpm:110, notes:[4,0,5,4,0,3,2,0, 4,0,9,8,7,5,4,0]},
+    Anthem {title:b"Dial-up Dax", bpm:140, notes:[1,6,9,0,11,0,2,2, 8,0,11,8,5,0,2,0]},
+    Anthem {title:b"Eleven Angry Menisci", bpm:95, notes:[1,2,3,4,5,0,6,7, 8,9,10,11,8,0,5,0]},
+    Anthem {title:b"Hang on, I'm Compiling", bpm:80, notes:[1,0,0,0,2,0,0,0, 3,0,5,0,3,2,1,0]},
+    Anthem {title:b"Oops! All Interns", bpm:160, notes:[3,3,0,4,3,0,1,0, 7,7,0,8,7,0,4,0]},
+    Anthem {title:b"Is This Mic Clot?", bpm:125, notes:[1,0,5,0,8,0,0,5, 0,3,0,9,0,7,0,2]},
+    Anthem {title:b"Kit's On Hold Music", bpm:100, notes:[8,5,6,7,0,2,0,4, 5,0,6,0,4,0,3,0]},
+    Anthem {title:b"One More Rewrite", bpm:150, notes:[1,0,1,3,5,3,7,8, 1,0,1,3,5,3,11,9]},
+]
+
+struct Tape {
+    track: u64 = 0
+    notes: [u64;BEATS] = [0;BEATS]
+    drums: bool = true
+    enabled: bool = false
+    tempo: u64 = 110
+    own_tempo: u64 = 110
+    recorded: bool = false
+}
+
+struct Deck {
+    playing: bool = false
+    cursor: u64 = 0
+    pressed: u64 = 0
+    pressed_at: f64 = -1.0
+    sure: bool = false
+}
+
+fn valid_tape(s: Tape) -> bool {
+    if s.track>TRACKS || s.tempo<60 || s.tempo>180 || s.own_tempo<60 || s.own_tempo>180 { return false }
+    for i in 0..BEATS { if s.notes[i]>SINGERS { return false } }
+    true
+}
+
+fn current_track(s: Tape) -> [u8] {
+    if s.track==TRACKS { b"Your mix" } else { MIXTAPE[s.track].title }
+}
+
+fn pitch_at(s: Tape, slot: u64) -> u64 {
+    if s.track==TRACKS { s.notes[slot] } else { MIXTAPE[s.track].notes[slot] }
+}
+
+fn preset(mut tape: Tape, forward: bool) {
+    tape.track = turn(tape.track,if tape.recorded { TRACKS+1 } else { TRACKS },forward)
+    tape.tempo = if tape.track==TRACKS { tape.own_tempo } else { MIXTAPE[tape.track].bpm }
+}
+
+fn record_note(mut tape: Tape, k: u64, pitch: u64) {
+    if k>=BEATS || pitch>SINGERS { return }
+    if tape.track<TRACKS { tape.notes = MIXTAPE[tape.track].notes }
+    tape.track = TRACKS
+    tape.own_tempo = tape.tempo
+    tape.recorded = true
+    tape.notes[k] = pitch
+}
+
+fn conduct(mut m: Music, s: Tape) {
+    let n = m.step%BEATS
+    let beat = 30.0/s.tempo.to_f64()
+    let pitch = pitch_at(s,n)
+    if pitch>0 { voice(mut m,pitch-1,0.78) }
+    if s.drums {
+        if n%4==0 || n==7 || n==13 { tone(mut m,0.0,126.0,45.0,0.14,0.12,0) }
+        if n%4==2 { tone(mut m,0.0,1320.0,296.0,0.07,0.05,2) }
+        if n%2==1 { tone(mut m,0.0,3110.0,1680.0,0.038,0.018,2) }
+        if n%4==0 {
+            let bass = if pitch==0 { 65.4 } else { PITCH[pitch-1]/if pitch<5 { 2.0 } else { 4.0 } }
+            tone(mut m,0.0,bass,bass,beat*2.7,0.091,0)
+        }
+    }
+    m.step = (n+1)%BEATS
+    m.until += beat
+}
+
+test "all eleven voices play in time and editing preserves an independent tape" {
+    let s = Tape {track:2}
+    let m = Music {}
+    let vocals = 0u64
+    for i in 0..BEATS {
+        conduct(mut m,s)
+        vocals = maximum(vocals,pitch_at(s,i))
+    }
+    assert m.step==0 && vocals==SINGERS && m.busy>0.0
+    assert (m.until-480.0/s.tempo.to_f64()).abs()<0.00001
+    record_note(mut s,1,11)
+    assert s.track==TRACKS && pitch_at(s,1)==11 && pitch_at(s,3)==4
+    preset(mut s,true)
+    assert s.track==0 && pitch_at(s,1)==0
+    preset(mut s,false)
+    assert s.track==TRACKS && pitch_at(s,1)==11
+    s.notes[15] = 12
+    assert !valid_tape(s)
+}

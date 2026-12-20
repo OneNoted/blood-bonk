@@ -1,0 +1,189 @@
+namespace bonk
+
+fn mystery_box(r: Canvas,x: i32,y: i32) {
+    rect(r,x+2,y,20,23,INK)
+    rect(r,x+3,y+1,18,19,DUSK)
+    box(r,x+4,y+1,14,2,STEEL)
+    box(r,x+3,y+2,2,17,MID)
+    box(r,x+5,y+4,15,12,NIGHT)
+    box(r,x+5,y+13,15,4,0x353247)
+    box(r,x+6,y+14,11,2,INK)
+    box(r,x+10,y+15,7,5,WHITE)
+    box(r,x+12,y+16,4,1,STEEL)
+    box(r,x+12,y+18,2,1,RED)
+    oval(r,x+12,y+9,3,3,RUBY)
+    rect(r,x+11,y+5,3,6,POPPY)
+    box(r,x+10,y+8,5,2,RED)
+    box(r,x+11,y+7,1,2,PINK)
+    pixel(r,x+18,y+6,MINT)
+    glint(r,x+3,y+4,3,WHITE)
+}
+
+fn dog(r: Canvas) {
+    for k in 0..2 {
+        let x = if k==0 { 4 } else { 19 }
+        oval(r,x,12,4,9,INK)
+        oval(r,x,12,3,8,0x95513a)
+        oval(r,x-1,10,1,5,0xb86c43)
+    }
+    oval(r,12,11,8,9,INK)
+    oval(r,12,11,7,8,0xd18c52)
+    rect(r,11,5,3,11,PAPER)
+    for k in 0..2 {
+        let x = if k==0 { 7 } else { 15 }
+        rect(r,x,8,3,5,INK)
+        pixel(r,x,9,WHITE)
+        oval(r,x+1,16,4,4,INK)
+        oval(r,x+1,16,3,3,PAPER)
+    }
+    oval(r,12,14,3,2,INK)
+    box(r,11,13,2,1,STEEL)
+    rect(r,10,17,5,7,INK)
+    rect(r,11,18,3,5,POPPY)
+}
+
+fn starter(r: Canvas) {
+    oval(r,12,13,11,9,INK)
+    oval(r,12,13,10,8,0xb65837)
+    oval(r,12,12,10,6,AMBER)
+    oval(r,11,10,8,4,0xffcb71)
+    for k in 0..3 {
+        let x = 7+k.to_i32()*5
+        line(r,x,7,x-3,11,0xc96a36)
+        line(r,x+1,7,x-2,11,PAPER)
+    }
+    for k in 0..2 {
+        let x = 7+k.to_i32()*8
+        box(r,x,13,2,3,INK)
+        pixel(r,x,13,WHITE)
+    }
+    box(r,11,16,3,1,INK)
+}
+
+fn iv(r: Canvas) {
+    box(r,6,0,3,22,INK)
+    box(r,7,1,1,20,STEEL)
+    box(r,3,2,16,2,INK)
+    box(r,1,20,13,2,INK)
+    box(r,2,22,3,2,NAVY)
+    box(r,10,22,3,2,NAVY)
+    rect(r,10,4,12,13,NAVY)
+    rect(r,11,5,10,10,WHITE)
+    rect(r,12,8,8,6,RED)
+    box(r,13,8,2,4,POPPY)
+    box(r,15,16,3,3,RUBY)
+    rect(r,14,20,4,4,POPPY)
+}
+
+fn fog_machine(r: Canvas) {
+    rect(r,0,10,17,12,INK)
+    box(r,2,11,12,9,STEEL)
+    box(r,2,12,11,2,ALLOY)
+    for k in 0..3 { box(r,3,15+k.to_i32()*2,6,1,INK) }
+    oval(r,15,16,5,5,INK)
+    oval(r,15,16,4,4,BLUE)
+    oval(r,15,16,2,2,DETAIL)
+    for j in 0..2 {
+        let c = if j==0 { DETAIL } else { ICE }
+        let v = j.to_i32()
+        oval(r,17,5,5-v,5-v,c)
+        oval(r,11,6,4-v,4-v,c)
+        oval(r,20,9,3-v,6-v,c)
+    }
+    oval(r,16,4,3,2,WHITE)
+}
+
+fn shuttle(r: Canvas) {
+    rect(r,1,5,16,15,INK)
+    rect(r,14,10,10,10,INK)
+    box(r,2,6,13,12,FROST)
+    box(r,14,11,8,7,FROST)
+    rect(r,15,8,6,6,INK)
+    box(r,16,9,4,4,ICE)
+    box(r,15,11,3,2,WHITE)
+    box(r,6,7,3,8,RED)
+    box(r,4,10,7,2,POPPY)
+    box(r,2,15,20,2,RED)
+    rect(r,7,2,7,4,INK)
+    box(r,8,3,5,2,POPPY)
+    for k in 0..2 {
+        let at = 6+12*k.to_i32()
+        oval(r,at,19,3,3,INK)
+        oval(r,at,19,1,1,ALLOY)
+    }
+}
+
+fn arm(r: Canvas) {
+    for k in 0..3 {
+        let n = k.to_i32()
+        let c = if k==0 { INK } else if k==1 { STEEL } else { ICE }
+        let reach = 3-n
+        for j in 0..(2*reach+1).to_u64() {
+            let at = j.to_i32()-reach
+            line(r,7+at,19,13+at,6,c)
+            line(r,12,6+at,20,10+at,c)
+        }
+    }
+    oval(r,12,6,5,5,INK)
+    oval(r,12,6,4,4,GOLD)
+    oval(r,12,6,2,2,AMBER)
+    rect(r,1,17,12,6,INK)
+    box(r,2,18,10,2,AMBER)
+    box(r,2,20,10,2,RUBY)
+    rect(r,16,9,8,6,INK)
+    box(r,17,10,6,3,AMBER)
+    box(r,16,14,2,4,INK)
+    box(r,21,14,2,4,INK)
+    rect(r,18,18,3,4,POPPY)
+}
+
+fn spare(r: Canvas) {
+    rect(r,2,1,20,22,INK)
+    box(r,3,2,17,19,VIOLET)
+    box(r,6,2,11,6,INK)
+    box(r,7,2,9,5,ALLOY)
+    box(r,8,2,3,5,NIGHT)
+    rect(r,5,10,14,11,WHITE)
+    oval(r,12,15,4,4,BLUE)
+    oval(r,13,14,2,2,MINT)
+    glint(r,17,9,4,GOLD)
+    glint(r,17,9,3,WHITE)
+}
+
+fn supply(sheet: Canvas, id: u64) -> Tile {
+    if id==16 { return instrument(sheet,21) }
+    if id==25 { return instrument(sheet,25) }
+    let tex = texture(sheet,24,24)
+    let r = target(sheet,tex)
+    if id==15 { mystery_box(r,0,1) }
+    if id==17 { dog(r) }
+    if id==18 { iv(r) }
+    if id==19 { starter(r) }
+    if id==20 { fog_machine(r) }
+    if id==21 || id==22 || id==24 {
+        let pic = MACHINES[if id==21 { 7 } else if id==22 { 8 } else { 6 }]
+        decal(r,(24-pic.w)/2,(24-pic.h)/2,1,PAINTS,pic)
+    }
+    if id==23 { shuttle(r) }
+    if id==26 { arm(r) }
+    if id==27 {
+        glint(r,12,12,11,INK)
+        glint(r,12,12,9,RED)
+        oval(r,12,12,7,7,RUBY)
+        oval(r,12,12,6,6,AMBER)
+        oval(r,11,11,5,5,GOLD)
+        glint(r,10,9,5,LEMON)
+        glint(r,10,9,2,WHITE)
+    }
+    if id==28 {
+        oval(r,12,12,10,10,NIGHT)
+        oval(r,12,12,8,8,VIOLET)
+        oval(r,12,12,7,7,RUBY)
+        box(r,10,6,4,12,WHITE)
+        box(r,6,10,12,4,WHITE)
+        glint(r,5,5,4,GOLD)
+        glint(r,20,19,3,MINT)
+    }
+    if id==29 { spare(r) }
+    tex
+}

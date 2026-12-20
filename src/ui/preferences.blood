@@ -1,0 +1,150 @@
+namespace bonk
+
+fn toggle(r: Canvas, mut a: Session, id: i32, x: i32, y: i32, w: i32, h: i32, label: [u8], on: bool) {
+    let hot = zone(mut a,id,x,y,w,h,label)
+    soft(r,x,y,w,h,if hot { WHITE } else { FROST })
+    let top = y+(h-SIZES[font_id(r,BOLD)]*3/8)/2
+    text(r,x+10,top,label,INK,BOLD)
+    right(r,x+w-56,top,if on { b"On" } else { b"Off" },if on { PINE } else { MID },LABEL)
+    let yy = y+h/2-9
+    let xx = x+w-46
+    soft(r,xx,yy,37,18,INK)
+    rect(r,xx+2,yy+2,33,14,if on { JADE } else { DUSK })
+    let knob = xx+if on { 20 } else { 2 }
+    rect(r,knob,yy+2,15,14,if on { SEAFOAM } else { WHITE })
+    box(r,knob+7,yy+5,1,8,STEEL)
+}
+
+fn settings_view(r: Canvas, mut a: Session) {
+    let w = window(r,mut a,b"Settings",COG,362,496)
+    let x = w.x+12
+    let y = w.y+if a.portrait { 62 } else { 51 }
+    let wide = w.w-24
+    let gap = if a.portrait { 42 } else { 30 }
+    toggle(r,mut a,SETTINGS,x,y,wide,gap-3,b"Sound effects",a.prefs.sound)
+    toggle(r,mut a,SETTINGS+1,x,y+gap,wide,gap-3,b"Lab radio",a.prefs.music)
+    toggle(r,mut a,SETTINGS+2,x,y+gap*2,wide,gap-3,b"Motion & particles",a.prefs.motion)
+    toggle(r,mut a,SETTINGS+3,x,y+gap*3,wide,gap-3,b"Quiet notifications",a.prefs.quiet)
+    toggle(r,mut a,SETTINGS+4,x,y+gap*4,wide,gap-3,b"High contrast",a.prefs.strong)
+    let low = y+gap*5+5
+    let height = if a.portrait { 47 } else { 35 }
+    let half = (wide-6)/2
+    button(r,mut a,RULES,x,low,half,height-3,b"How to play",MINT)
+    button(r,mut a,SETTINGS+7,x+half+6,low,half,height-3,b"Fullscreen",FROST)
+    button(r,mut a,SETTINGS+5,x,low+height,half,height-3,b"Export save",FROST)
+    button(r,mut a,SETTINGS+6,x+half+6,low+height,half,height-3,b"Import save",FROST)
+    button(r,mut a,SETTINGS+9,x,low+height*2,half,height-3,b"Save now",FROST)
+    button(r,mut a,SETTINGS+8,x+half+6,low+height*2,half,height-3,b"Reset lab",PINK)
+    let status = if a.save_error { b"Export a copy" } else if a.age<a.last_stamp { b"Saved locally" } else { sync_status(a.cloud) }
+    let bottom = low+height*3
+    button(r,mut a,PROFILE,x,bottom,half,height-3,b"Lab ID & sign in",if a.cloud.status==4 { GOLD } else { MINT })
+    fit(r,x+half+6+half/2,bottom+height/2-7,half-5,status,if a.save_error { RUBY } else { MID },BOLD,true)
+}
+
+struct Lesson {
+    name: [u8]
+    art: u64
+    lines: [u8]
+    hint: [u8]
+}
+
+const LESSONS: [Lesson;10] = [
+    Lesson {
+        name: b"Bonk for drops", art: HAND
+        lines: b"Tap Globert or hold down to keep bonking. Spend drops on gear to collect more every second."
+        hint: b"File orders for rewards and +3% output each."
+    },
+    Lesson {
+        name: b"Blood Rush", art: HEART
+        lines: b"Bonks charge the heart meter. Fill it for a burst of triple output. Look for a gold platelet in the lab and tap it before it escapes."
+        hint: b"Your lab earns half pay for up to 4 hours away."
+    },
+    Lesson {
+        name: b"Research", art: TUBE
+        lines: b"Own 5 and 25 of a machine to reveal upgrades. Machine output doubles at 10, 25, 50, 100 and 200 owned."
+        hint: b"Reply to mail for tasks and prizes. Kit's perks are permanent."
+    },
+    Lesson {
+        name: b"Live blood drives", art: TROPHY
+        lines: b"Help other labs reach the target every five minutes. Each bonk online adds a point. Double points flash in gold."
+        hint: b"Contributors automatically get bronze, silver and gold payouts."
+    },
+    Lesson {
+        name: b"The Annex", art: STAR
+        lines: b"Match two identical pals to grow a bigger one. Try different species at the same level. Give your favorite a job beside Globert."
+        hint: b"Send Keith on trips. He drives while you're away."
+    },
+    Lesson {
+        name: b"Drinks and music", art: SOUND
+        lines: b"Mix three flavors. Rush shows and new souvenirs earn drinks. At Flask FM, tap flasks to write your own lab music."
+        hint: b"Try the QWERTY and ASDFGH rows. Space starts the loop."
+    },
+    Lesson {
+        name: b"The singularity", art: BOLT
+        lines: b"After 75 bonks, tap the black hole. Every four bonks spawn another cursor for 18 seconds. Only your own bonks score online."
+        hint: b"Tap either swarm three times to clear a cloning leak."
+    },
+    Lesson {
+        name: b"The black box", art: TUBE
+        lines: b"Buy a Theranos box. Tap it in the lab to analyze one drop. Each new result permanently boosts gear by 1.5%."
+        hint: b"Check the journal for your results and the inbox for voice notes."
+    },
+    Lesson {
+        name: b"Keep your lab", art: FLOPPY
+        lines: b"Open Lab ID in Settings to pick a name and add a passkey for other devices. Guest IDs stay in this browser."
+        hint: b"Export a copy before clearing your browser data."
+    },
+    Lesson {
+        name: b"Keyboard", art: KEY
+        lines: b"Space bonks. Use 1 to 4 for tabs, arrows for pages, C for orders, G for gold and M for sound."
+        hint: b"E opens mail, L standings and B your journal. Esc goes back."
+    }
+]
+
+fn help_view(r: Canvas, mut a: Session) {
+    let w = window(r,mut a,b"How to play",HELP,307,415)
+    let item = LESSONS[a.sheet]
+    let x = w.x+20
+    let y = w.y+if a.portrait { 69 } else { 56 }
+    let wide = w.w-40
+    put(r,a.art.icons[item.art],w.cx-22,y,44,44)
+    middle(r,w.cx,y+55,item.name,RUBY,LARGE)
+    let top = paragraph(r,x,y+92,wide,item.lines,INK,if a.portrait { BODY } else { TITLE })
+    let _ = paragraph(r,x,top+14,wide,item.hint,PINE,BODY)
+    pager(r,mut a,x,w.bottom-if a.portrait { 42 } else { 32 },wide,a.sheet,LESSONS.len,true)
+}
+
+fn news_view(r: Canvas, mut a: Session) {
+    let final = a.screen==.Finale
+    let away = a.screen==.Away
+    let title = if final { b"Discharge papers" } else if away { b"Welcome back" } else { b"Dr. Clot" }
+    let w = window(r,mut a,title,if final { TROPHY } else { HEART },270,if a.screen==.Filed { 300 } else { 342 })
+    let x = w.x+16
+    let y = w.y+if a.portrait { 67 } else { 53 }
+    let wide = w.w-32
+    if away {
+        let cash = amount(b"+",a.away_pay,b" drops")
+        let idle = duration(lo(a.away,a.p.away_limit))
+        let shift = joined(b"Night shift   /   ",idle.bytes)
+        put(r,a.art.icons[DROP],w.cx-20,y,40,40)
+        fit(r,w.cx,y+57,wide,cash.bytes,PINE,BIG,true)
+        middle(r,w.cx,y+90,shift.bytes,INK,TITLE)
+        let note = tag(b"Paid at ",rounded(a.p.away_factor*100.0).to_u64(),b"% for up to ")
+        digits(mut note,(a.p.away_limit/HOUR).to_u64())
+        add(mut note,b"h away.")
+        middle(r,w.cx,y+118,note.bytes,MID,BODY)
+    } else {
+        if final {
+            put(r,a.art.faces[3],w.cx-36,y+11,72,78)
+            put(r,a.art.hats[9],w.cx-36,y,72,89)
+        } else { put(r,a.art.doctor,w.cx-30,y,60,65) }
+        let _ = paragraph(r,x,y+if final { 97 } else { 82 },wide,a.line.bytes,INK,BODY)
+    }
+    let low = w.bottom-if a.portrait { 66 } else { 56 }
+    if a.screen==.Filed {
+        a.unread_line = false
+        let half = (wide-6)/2
+        button(r,mut a,TALK,x,low,half,41,b"Keep chatting",FROST)
+        button(r,mut a,CONTINUE,x+half+6,low,half,41,b"Back to the lab",MINT)
+    } else { button(r,mut a,CONTINUE,w.cx-111,low,222,41,if final { b"Keep bonking" } else { b"Back to the lab" },MINT) }
+}

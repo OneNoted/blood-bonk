@@ -1,0 +1,57 @@
+namespace cover
+
+@export("poster")
+fn poster(mut p: [u32], frame: i32) {
+    let r = bonk.Canvas {p,font:b"",w:400,h:210}
+    let art = bonk.artwork(r)
+    let t = if frame<0 { 0.0 } else { frame.to_f64()/60.0 }
+    let age = t*3.0-1.0
+    let wave = (t*ui.motion.TAU*2.0).sin()
+    let float_y = bonk.rounded(wave*3.0)
+    let press = if age>=0.0 && age<0.6 {
+        ui.motion.sample(ui.motion.Spring { duration:0.31, bounce:0.54 },1.0,0.0,0.0,age).x
+    } else { 0.0 }
+    let squash = bonk.rounded(press*22.0)
+    let reach = bonk.hi(0.0,1.0-age.abs()*3.5)
+    bonk.box(r,0,0,400,210,0x163746)
+    for k in 0..40 { bonk.box(r,k.to_i32()*10,0,1,210,0x1e4555) }
+    for k in 0..21 { bonk.box(r,0,k.to_i32()*10,400,1,0x1e4555) }
+    bonk.pulse(r,6,24,bonk.MINT)
+    bonk.pulse(r,348,24,bonk.MINT)
+    bonk.logo(r,57,9,4)
+    bonk.soft(r,15,43,370,180,bonk.INK)
+    bonk.rect(r,17,45,366,180,bonk.SHELL)
+    bonk.put(r,art.room,20,47,360,188)
+    bonk.bay_view(r,130,65,1.0,false,false)
+    bonk.pulse(r,36,100,bonk.MINT)
+    bonk.mystery_box(r,41,134)
+    bonk.horizon(r,292,77,19,1.0+t*40.0/13.0)
+    bonk.oval(r,200,195,34+float_y,4,0x83cecc)
+    let mood: u64 = if age>=0.0 && age<0.12 { 2 } else { 3 }
+    bonk.put(r,art.faces[mood],140-squash/2,57+float_y+squash,120+squash,132-squash)
+    bonk.put(r,art.icons[bonk.HAND],232-bonk.rounded(11.0*reach),147-float_y-bonk.rounded(9.0*reach),51,51)
+    bonk.put(r,art.doctor,12,136,68,74)
+    bonk.put(r,art.gear[1],68,163,53,54)
+    bonk.put(r,art.gear[2],320,138,76,76)
+    bonk.put(r,art.pals[0],285,168-bonk.rounded(bonk.hi(0.0,press)*9.0),45,45)
+    bonk.put(r,art.gear[0],92,86,42,42)
+    bonk.put(r,art.icons[bonk.DROP],86,124,14,14)
+    bonk.put(r,art.gear[5],66,46,32,32)
+    let lights = [139,172,267,122,82,229,285,313]
+    let heights = [143,72,137,80,155,84,115,53]
+    for k in 0..8 {
+        let size = if frame<0 { 6 } else { 4+bonk.rounded(2.0*(t*ui.motion.TAU*2.0+k.to_f64()*2.2).sin()) }
+        bonk.glint(r,lights[k],heights[k],size,bonk.AMBER)
+        bonk.glint(r,lights[k],heights[k],size-1,bonk.LEMON)
+        bonk.glint(r,lights[k],heights[k],size/3,bonk.WHITE)
+    }
+    if age>=0.0 && age<0.75 {
+        let y = 124-bonk.rounded(60.0*age)
+        bonk.soft(r,248,y,31,20,bonk.INK)
+        bonk.box(r,253,y+9,9,3,bonk.MINT)
+        bonk.box(r,256,y+6,3,9,bonk.MINT)
+        bonk.box(r,267,y+4,4,12,bonk.WHITE)
+        bonk.box(r,265,y+5,3,3,bonk.WHITE)
+        bonk.box(r,265,y+13,8,3,bonk.WHITE)
+    }
+}

@@ -1,0 +1,189 @@
+namespace bonk
+
+const DEPLOY_AGI: i32 = 550
+const RUN_DEMO: i32 = 551
+const REPORTS: i32 = 552
+const SAMPLE: i32 = 553
+const SPECIES: u64 = 20
+const SPIN_UP: f64 = 270.0
+const AGENT_SECONDS: f64 = 18.0
+
+struct Sample {
+    label: [u8]
+    joke: [u8]
+}
+
+const SLIDES: [Sample; SPECIES] = [
+    Sample {label:b"C++", joke:b"Two little pluses. June says the second one is a smudge."},
+    Sample {label:b"O(1)", joke:b"Your results will take exactly as long as everyone else's."},
+    Sample {label:b"B2B", joke:b"You can only donate blood to other businesses."},
+    Sample {label:b"VC", joke:b"Your blood is 70% water and 30% other people's money."},
+    Sample {label:b"NULL", joke:b"Please put the drop IN the machine this time."},
+    Sample {label:b"PDF", joke:b"That one was the file format. Give me a second."},
+    Sample {label:b"A/B", joke:b"We showed half the patients a different color of blood. They hated it."},
+    Sample {label:b"TS", joke:b"We tested your blood. It came back as any."},
+    Sample {label:b"SF", joke:b"We found a tiny little puffer vest on each cell."},
+    Sample {label:b"404", joke:b"That's odd. It was right there a second ago."},
+    Sample {label:b"AB+", joke:b"A perfectly ordinary result. The machine is in for repair."},
+    Sample {label:b"PNG", joke:b"Perfectly transparent. Wait. That's a checkerboard."},
+    Sample {label:b"LLM", joke:b"We asked it again and it gave us an entirely different blood type."},
+    Sample {label:b"B-", joke:b"Your blood would like to know if it can do extra credit."},
+    Sample {label:b"0xFF", joke:b"Your blood is a very specific shade of red. It costs extra on the website."},
+    Sample {label:b"AGI", joke:b"The sample is interviewing June for her job."},
+    Sample {label:b"IPO", joke:b"After a brief lockup your blood is now available to the public."},
+    Sample {label:b"SSH", joke:b"You left a key in your other circulation."},
+    Sample {label:b"PMF", joke:b"We've finally found it. Keith is crying into a tiny fleece sleeve."},
+    Sample {label:b"DNA", joke:b"Against all odds, this is a real one. June did it on her lunch break."}
+]
+
+struct Experiments {
+    active: f64 = 0.0
+    rest: f64 = 0.0
+    taps: u64 = 0
+    best: u64 = 0
+    gain: f64 = 0.0
+    printing: f64 = 0.0
+    latest: u64 = 0
+    tests: u64 = 0
+    slides: [bool;SPECIES] = [false;SPECIES]
+}
+
+fn valid_experiments(e: Experiments) -> bool {
+    valid_number(e.active) && e.active<=AGENT_SECONDS && valid_number(e.rest) && e.rest<=SPIN_UP
+    && valid_number(e.printing) && e.printing<=120.0 && e.latest<SPECIES && e.tests<=1000000000
+    && valid_number(e.gain) && e.best<=12 && e.taps<=1000
+}
+
+fn has_agi(l: Lab) -> bool { l.taps>=75 || l.lifetime>=1250.0 }
+fn cursors(e: Experiments) -> u64 { if e.active>0.0 { minimum(12,1+e.taps/4) } else { 0 } }
+
+fn extra(e: Experiments, p: Power) -> f64 {
+    cursors(e).to_f64()*(p.tap*0.8+p.rate*0.025)
+}
+
+fn experiment_tap(mut a: Session) {
+    if a.experiments.active<=0.0 {
+        a.experiments.rest = hi(0.0,a.experiments.rest-0.18)
+    } else {
+        let n = cursors(a.experiments)
+        if n<12 { a.experiments.taps += 1 }
+        let now = cursors(a.experiments)
+        if n!=now {
+            a.experiments.best = maximum(now,a.experiments.best)
+            if a.prefs.sound { note(mut a.audio,0.0,164.81*1.12246.pow(now.to_f64()),0.13,0.1) }
+        }
+    }
+    if a.lab.taps==75 && a.lab.demos==0 {
+        speak(mut a,b"The singularity is here! Tap the little black hole, then bonk to spawn more cursors.")
+    }
+}
+
+fn launch_agi(mut a: Session) {
+    if !has_agi(a.lab) || a.experiments.active>0.0 || a.experiments.rest>0.0 { return }
+    a.lab.demos += 1
+    a.experiments.taps = 0
+    a.experiments.gain = 0.0
+    a.experiments.active = AGENT_SECONDS
+    a.experiments.best = maximum(1,a.experiments.best)
+    a.save = true
+    if a.prefs.sound {
+        tone(mut a.audio,0.0,225.0,44.0,0.9,0.17,0)
+        for k in 0..8 {
+            note(mut a.audio,k.to_f64()*0.06,82.41*1.26.pow(k.to_f64()),0.45,0.07)
+        }
+    }
+    speak(mut a,b"AGI has surpassed humanity at the one thing we know how to measure. Clicking.")
+    alert(mut a,b"Singularity!   Bonk to summon cursors")
+}
+
+fn fade_agi(mut a: Session, seconds: f64, away: bool) {
+    let v = a.experiments
+    let time = lo(v.active,seconds)
+    if time>0.0 {
+        let weight = lo(a.lab.rush,time)*(a.p.rush_factor-1.0)
+        let earned = extra(v,a.p)*if away { time*a.p.away_factor } else { time+weight }
+        earn(mut a.lab,earned)
+        if away { a.lab.offline += earned }
+        v.gain += earned
+        v.active -= time
+        if v.active<=0.0 {
+            v.rest = SPIN_UP
+            if !away {
+                let info = amount(b"Agents  +",v.gain,b" drops")
+                alert(mut a,info.bytes)
+                sound(mut a,4)
+            }
+        }
+    }
+    v.rest = hi(0.0,v.rest-(seconds-time))
+    a.experiments = v
+}
+
+fn next_sample(mut a: Session) -> u64 {
+    let missing = SPECIES-count(a.experiments.slides)
+    if missing==0 { return random(mut a.lab.rng,SPECIES.to_u32()).to_u64() }
+    let choice = random(mut a.lab.rng,missing.to_u32()).to_u64()
+    for i in 0..SPECIES {
+        if a.experiments.slides[i] { continue }
+        if choice==0 { return i }
+        choice -= 1
+    }
+    0
+}
+
+fn demo(mut a: Session) {
+    if a.experiments.printing>0.0 || a.lab.owned[15]==0 || a.lab.drops<1.0 { return }
+    a.lab.drops -= 1.0
+    let id = next_sample(mut a)
+    let fresh = !a.experiments.slides[id]
+    a.experiments.tests += 1
+    a.experiments.slides[id] = true
+    a.experiments.latest = id
+    a.experiments.printing = 120.0
+    a.printed = a.age
+    let result = SLIDES[id]
+    let reward = hi(hi(24.0,a.p.tap*8.0),a.p.rate*10.0)
+    earn(mut a.lab,reward)
+    refresh(mut a)
+    pop(mut a,reward,true)
+    speak(mut a,result.joke)
+    if a.prefs.sound {
+        tone(mut a.audio,0.0,93.0,880.0,0.31,0.09,2)
+        note(mut a.audio,0.31,880.0,0.21,0.11)
+    }
+    if fresh { spray(mut a,58,197,PINK,14,2) }
+}
+
+fn sample_power(mut p: Power, e: Experiments) {
+    let gain = 1.0+count(e.slides).to_f64()*0.015
+    p.rate *= gain
+    for i in 0..STATIONS { p.each[i] *= gain }
+}
+
+test "the singularity only pays once for time before shutdown" {
+    let a = Session {}
+    a.lab.taps = 75
+    a.lab.rush = 2.0
+    a.p = Power { tap:10.0, rush_factor:3.0 }
+    launch_agi(mut a)
+    for k in 0..60 { experiment_tap(mut a) }
+    assert cursors(a.experiments)==12
+    fade_agi(mut a,22.0,false)
+    assert a.lab.drops==2112.0 && a.lab.taps==75
+    assert a.experiments.rest==266.0
+    fade_agi(mut a,100.0,false)
+    assert a.lab.drops==2112.0
+}
+
+test "the machine issues every result before repeating" {
+    let a = Session {}
+    a.lab.owned[15] = 1
+    a.lab.drops = 1.0
+    for i in 0..SPECIES {
+        demo(mut a)
+        demo(mut a)
+        assert count(a.experiments.slides)==i+1
+        a.experiments.printing = 0.0
+    }
+    assert a.experiments.tests==20
+}

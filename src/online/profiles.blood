@@ -1,0 +1,72 @@
+namespace league
+
+struct OldPlace { id: u32, score: u32 }
+
+struct OldBoard {
+    day: u32
+    event: u32
+    target: u32
+    total: u32
+    donors: u32
+    today: [OldPlace; bonk.LEADERS]
+    best: [OldPlace; bonk.LEADERS]
+    drive: [OldPlace; bonk.LEADERS]
+}
+
+fn upgrade_table(placements: [OldPlace]) -> bonk.Table {
+    let fresh = bonk.Table {}
+    for i in 0..bonk.LEADERS { fresh.list[i] = bonk.Place {id:placements[i].id,score:placements[i].score} }
+    fresh
+}
+
+@export("upgrade")
+fn upgrade(mut board: bonk.Board, legacy: OldBoard) {
+    board = bonk.Board {
+        day:legacy.day,event:legacy.event,target:legacy.target,total:legacy.total,donors:legacy.donors,
+        today:upgrade_table(legacy.today),best:upgrade_table(legacy.best),drive:upgrade_table(legacy.drive)
+    }
+}
+
+@export("player_id")
+fn player_id(p: Profile) -> u32 { p.id }
+
+@export("card_size")
+fn card_size() -> i32 { bonk.CARD_SIZE }
+
+@export("save_bytes")
+fn save_bytes() -> i32 { bonk.SAVE_BYTES }
+
+@export("check_save")
+fn check_save(file: bonk.Record, bytes: [u8], check: u32, old: bonk.OriginalRecord) -> u32 {
+    if bytes.len==bonk.SAVE_BYTES.to_u64() && file.version>=2 && bonk.checksum(bytes)==check && bonk.valid(bonk.migrate(file,old)) { file.version } else { 0 }
+}
+
+fn update_id(mut table: bonk.Table, p: Profile) {
+    for k in 0..bonk.LEADERS {
+        if table.list[k].id==p.id { table.list[k].card = p.card }
+    }
+}
+
+@export("rename")
+fn rename(mut board: bonk.Board, mut p: Profile, card: bonk.Identity) -> bool {
+    if p.id==0 || !bonk.valid_name(card) { return false }
+    p.card = card
+    update_id(mut board.today,p)
+    update_id(mut board.best,p)
+    update_id(mut board.drive,p)
+    true
+}
+
+test "renaming keeps the same lab and score on every table" {
+    let b = bonk.Board {}
+    let p = Profile {id:15}
+    record(mut b,mut p,5,63)
+    let name = bonk.Identity {emblem:3}
+    name.name[0] = 'D'
+    assert !rename(mut b,mut p,name)
+    name.name[1] = 'r'
+    assert rename(mut b,mut p,name)
+    assert b.today.list[0].card.emblem==3
+    assert b.best.list[0].id==15 && b.best.list[0].score==5
+    assert b.drive.list[0].card.name[1]=='r'
+}

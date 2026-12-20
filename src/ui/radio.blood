@@ -1,0 +1,142 @@
+namespace bonk
+
+const SAMPLE_RATE: i32 = 24000
+
+struct Voice {
+    at: f64 = 10.0
+    phase: f64 = 0.0
+    from: f64 = 0.0
+    to: f64 = 0.0
+    length: f64 = 0.0
+    volume: f64 = 0.0
+    wave: i32 = 0
+}
+
+struct Music {
+    voices: [Voice;12] = [Voice {};12]
+    slot: u64 = 0
+    step: u64 = 0
+    until: f64 = 0.0
+    busy: f64 = 0.0
+}
+
+fn tone(mut music: Music, at: f64, hz: f64, end: f64, duration: f64, gain: f64, wave: i32) {
+    music.voices[music.slot] = Voice { at: -at, from: hz, to: end, length: duration, volume: gain, wave }
+    music.slot = (music.slot+1)%12
+    music.busy = hi(music.busy,at+duration)
+}
+
+fn note(mut m: Music, delay: f64, f: f64, length: f64, gain: f64) {
+    tone(mut m,delay,f,f,length,gain,1)
+}
+
+const BELL: [f64;4] = [392.0,493.88,587.33,783.99]
+
+fn sound(mut a: Session, cue: i32) {
+    if !a.prefs.sound { return }
+    if cue == 1 || cue == 2 {
+        let pitch = 216.0+(a.combo%7).to_f64()*10.0
+        tone(mut a.audio,0.0,pitch,65.0,0.105,0.27,0)
+        tone(mut a.audio,0.021,pitch*1.6,pitch*2.7,0.060,0.065,1)
+        if cue == 2 { note(mut a.audio,0.06,783.99,0.23,0.11) }
+    }
+    if cue == 3 || cue == 4 || cue == 7 {
+        let f = if cue == 3 { 493.88 } else if cue == 4 { 659.25 } else { 587.33 }
+        note(mut a.audio,0.0,f*0.75,0.120,0.12)
+        note(mut a.audio,0.068,f,0.18,0.13)
+        if cue == 4 { note(mut a.audio,0.133,f*1.5,0.27,0.11) }
+    }
+    if cue == 5 || cue == 8 {
+        for k in 0..4 {
+            note(mut a.audio,k.to_f64()*0.066,BELL[k],0.19,0.125)
+        }
+        note(mut a.audio,0.29,if cue == 5 { 1046.5 } else { 988.0 },0.36,0.115)
+    }
+    if cue == 6 { tone(mut a.audio,0.0,180.0,88.0,0.17,0.12,2) }
+    if cue == 9 { tone(mut a.audio,0.0,540.0,310.0,0.047,0.075,0) }
+    if cue>=10 && cue<=13 { note(mut a.audio,0.0,BELL[cue-10],0.27,0.16) }
+}
+
+const ROOTS: [f64;8] = [130.81,164.81,174.61,146.83,130.81,220.0,146.83,196.0]
+const TUNE: [f64;32] = [
+    2.0,0.0,3.0,0.0, 3.75,4.0,0.0,3.0,
+    2.5,0.0,0.0,2.0, 3.0,0.0,2.5,0.0,
+    2.0,3.0,4.0,0.0, 3.0,0.0,0.0,5.0,
+    4.0,0.0,3.0,2.5, 0.0,0.0,3.0,0.0
+]
+
+fn sequence(mut music: Music, ward: u64, rush: bool) {
+    let n = music.step
+    let base = ROOTS[(n/8 + ward)%8]
+    let speed = if rush { 0.132 } else { 0.157 }
+    if n%4 == 0 { tone(mut music,0.0,base,base,0.42,0.085,0) }
+    if n%4 == 3 { note(mut music,0.0,base*1.5,0.12,0.036) }
+    if n%8 == 0 || n%8 == 5 { tone(mut music,0.0,116.0,50.0,0.13,0.085,0) }
+    if n%4 == 2 { tone(mut music,0.0,1244.0,632.0,0.051,0.024,2) }
+    let factor = TUNE[(n+8*(n/64)+ward*4)%32]
+    if factor>0.0 {
+        note(mut music,0.0,base*factor,speed*1.35,0.049)
+        note(mut music,speed*1.5,base*factor,speed*1.1,0.017)
+    }
+    music.until += speed
+    music.step = (n+1)%256
+}
+
+fn mix(mut music: Music, mut samples: [f32], radio: bool, choir: bool, tape: Tape, ward: u64, rush: bool) -> bool {
+    if music.busy <= 0.0 && !radio { return false }
+    let dt = 1.0/SAMPLE_RATE.to_f64()
+    for i in 0..samples.len {
+        if radio {
+            if music.until<=0.0 {
+                if choir { conduct(mut music,tape) } else { sequence(mut music,ward,rush) }
+            }
+            music.until -= dt
+        }
+        let value = 0.0
+        for j in 0..12 {
+            let at = music.voices[j].at
+            let length = music.voices[j].length
+            if at>=length { continue }
+            music.voices[j].at += dt
+            if at<0.0 { continue }
+            let t = at/length
+            let volume = music.voices[j].volume*lo(1.0,at*450.0)*(1.0-t)*(1.0-t)
+            let hz = music.voices[j].from*(1.0-t)+music.voices[j].to*t
+            let p = music.voices[j].phase
+            let next = p + dt*hz
+            music.voices[j].phase = next-next.floor()
+            let wave = music.voices[j].wave
+            if wave == 0 { value += volume * (1.0-4.0*(p-0.5).abs()) }
+            else if wave == 3 { value += volume * lo(1.0,at*40.0) * (p*6.283185307).sin() }
+            else if wave == 1 { value += volume * (1.0-4.0*(p-0.5).abs()) * (if p<0.5 { 1.0 } else { 0.72 }) }
+            else { value += if p<0.41 { volume } else { -volume } }
+        }
+        samples[i] = hi(-0.88,lo(0.88,value)).to_f32()
+    }
+    music.busy -= samples.len.to_f64()*dt
+    true
+}
+
+fn tone_if_audible(mut a: Session, f: f64) {
+    if !a.prefs.sound { return }
+    tone(mut a.audio,0.0,f,f*0.52,0.13,0.22,0)
+}
+
+const PITCH: [f64;SINGERS] = [130.81,164.81,196.0,220.0,261.63,293.66,329.63,392.0,440.0,493.88,523.25]
+
+fn sing(mut a: Session, index: u64) {
+    if a.prefs.sound { voice(mut a.audio,index,1.0) }
+}
+
+fn voice(mut m: Music, index: u64, gain: f64) {
+    let fundamental = PITCH[index%SINGERS]
+    let vowel1 = [740.0,410.0,330.0,460.0,590.0]
+    let vowel2 = [1180.0,2020.0,2280.0,830.0,950.0]
+    let kind = index%5
+    let one = hi(1.0,(vowel1[kind]/fundamental).round())*fundamental
+    let two = hi(1.0,(vowel2[kind]/fundamental).round())*fundamental
+    tone(mut m,0.0,fundamental*0.83,fundamental,0.34,0.17*gain,3)
+    tone(mut m,0.015,one*0.96,one,0.30,0.105*gain,3)
+    tone(mut m,0.025,two*0.97,two,0.28,0.051*gain,3)
+    tone(mut m,0.19,fundamental,fundamental*1.28,0.21,0.10*gain,3)
+}

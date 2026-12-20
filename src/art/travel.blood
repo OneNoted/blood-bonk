@@ -1,0 +1,172 @@
+namespace bonk
+
+fn coach(r: Canvas, art: Art, x: i32, y: i32, t: f64, motion: bool) {
+    let ride = if motion { rounded((t*12.0).sin()) } else { 0 }
+    let top = y+ride
+    oval(r,x+37,y+42,43,4,0x29304d)
+    if motion {
+        for k in 0..3 {
+            let at = (t*1.6+k.to_f64()*0.33)%1.0
+            let size = 1+rounded(at*4.0)
+            oval(r,x-6-rounded(at*21.0),top+34-rounded(at*at*15.0),size,size,FROST)
+        }
+    }
+    rect(r,x+2,top+30,70,10,INK)
+    rect(r,x-3,top+31,8,4,INK)
+    soft(r,x,top,70,36,INK)
+    soft(r,x+1,top+2,67,31,RUBY)
+    soft(r,x+2,top+2,65,21,PAPER)
+    box(r,x+2,top+23,66,8,POPPY)
+    box(r,x+2,top+21,66,2,LEMON)
+    rect(r,x+64,top+19,13,16,INK)
+    rect(r,x+63,top+21,12,10,RED)
+    box(r,x+71,top+23,4,5,LEMON)
+    rect(r,x+62,top+32,17,5,INK)
+    box(r,x+64,top+33,13,2,ALLOY)
+    for k in 0..3 {
+        let left = x+5+k.to_i32()*14
+        rect(r,left,top+5,13,14,NAVY)
+        rect(r,left+2,top+6,10,11,LAGOON)
+        box(r,left+2,top+6,9,8,ICE)
+        if k==1 { put(r,art.pals[0],left,top+6,13,13) }
+        else { line(r,left+4,top+11,left+7,top+8,WHITE) }
+    }
+    rect(r,x+48,top+4,20,19,INK)
+    rect(r,x+50,top+6,16,15,ICE)
+    put(r,art.gear[1],x+48,top+5,18,17)
+    box(r,x+56,top+7,9,2,INK)
+    rect(r,x+15,top+25,20,3,PAPER)
+    box(r,x+52,top+23,1,9,RUBY)
+    box(r,x+55,top+24,4,2,INK)
+    rect(r,x+4,top+26,6,6,RUBY)
+    box(r,x+5,top+27,4,3,PINK)
+    rect(r,x+14,top-5,38,7,NAVY)
+    rect(r,x+17,top-11,14,9,INK)
+    box(r,x+19,top-9,10,5,0xda7655)
+    box(r,x+21,top-9,2,5,GOLD)
+    rect(r,x+34,top-9,14,6,INK)
+    box(r,x+36,top-8,10,3,MINT)
+    put(r,art.icons[DROP],x+26,top+20,13,13)
+    for k in 0..2 {
+        let left = x+15+42*k.to_i32()
+        oval(r,left,y+36,9,9,INK)
+        oval(r,left,y+36,5,5,DUSK)
+        oval(r,left,y+36,3,3,WHITE)
+        box(r,left+rounded(4.0*(t*12.0).cos())-1,y+35+rounded(4.0*(t*12.0).sin()),2,2,NAVY)
+    }
+}
+
+fn cumulus(r: Canvas, x: i32, y: i32, c: u32) {
+    oval(r,x+12,y-3,8,7,c)
+    oval(r,x+23,y-6,9,10,c)
+    oval(r,x+34,y-2,7,6,c)
+    rect(r,x,y,44,5,c)
+}
+
+fn cottages(r: Canvas, t: f64, tall: bool, fill: u32, light: u32) {
+    for k in 0..15 {
+        let x = k.to_i32()*29-38-(t*8.0%29.0).to_i32()
+        let h = if tall { 23+(k.to_i32()*17%39) } else { 11+(k.to_i32()*7%14) }
+        let y = 81-h
+        rect(r,x,y-3,8,h+3,fill)
+        rect(r,x-3,y,27,h+1,fill)
+        for j in 0..3 {
+            for z in 0..(h/7).to_u64() {
+                if (z+k+3*j)%4==0 { continue }
+                box(r,x+j.to_i32()*7,y+3+z.to_i32()*7,4,3,light)
+            }
+        }
+        if k%4==0 {
+            box(r,x+11,y-11,2,12,fill)
+            rect(r,x+10,y-12,4,4,POPPY)
+        }
+    }
+}
+
+fn panorama(r: Canvas, a: Session, dest: u64) {
+    let area = dest/3
+    let moving = a.trip.phase==1 && a.prefs.motion
+    let t = if moving { time(a) } else { 0.0 }
+    let season = dest%3
+    let a1: [u32;8] = [0x67bdd8,0x997ed7,0xfd8b80,0x55a9c2,0x161b42,0x4d2a69,0x1d1b3f,0x6a99db]
+    let a2: [u32;8] = [0xc0f4e7,0xffa5aa,0xffcd86,0xe5f8fe,0x43357f,0xe483ac,0x243b69,0xffc7ba]
+    let a3: [u32;8] = [0x5298b3,0x575291,0xc5657a,0x50729a,0x655692,0x864984,0x324172,0xa284c3]
+    let a4: [u32;8] = [0x295a7b,0x383862,0x843d67,0x3c517d,0x383269,0x4d3760,0x26254e,0x52487b]
+    box(r,0,0,r.w,r.h,a1[area])
+    box(r,0,23,r.w,74,a2[area])
+    for n in 0..56 {
+        let x = 7*n.to_i32()
+        box(r,x,20,4,4,a2[area])
+        box(r,x+3,23,4,4,a1[area])
+    }
+    let sun = 266-74*season.to_i32()
+    if area==4 || area==5 || area==6 {
+        for k in 0..51 {
+            let x = (k.to_i32()*3811)%r.w
+            let y = (k.to_i32()*331)%71
+            if (k+season)%9==0 { glint(r,x,y,2,LEMON) } else { pixel(r,x,y,ICE) }
+        }
+        if area==4 {
+            oval(r,sun,31,25,25,0xf78584)
+            oval(r,sun+7,25,19,18,PINK)
+            oval(r,sun+11,21,5,5,0xf08d96)
+            oval(r,sun+5,31,3,3,0xf08d96)
+            line(r,sun-34,45,sun+34,19,LEMON)
+        }
+        if area==5 {
+            oval(r,sun,29,25,25,LEMON)
+            oval(r,sun,29,22,22,PLUM)
+            for k in 0..12 {
+                let v = k.to_f64()*0.5236
+                box(r,sun+rounded(18.0*v.cos()),28+rounded(18.0*v.sin()),2,2,WHITE)
+            }
+            line(r,sun,29,sun+rounded(16.0*(t*3.0).cos()),29+rounded(16.0*(t*3.0).sin()),ICE)
+            line(r,sun,29,sun-6,22,WHITE)
+        }
+        if area==6 {
+            oval(r,sun,31,24,24,0xff9358)
+            oval(r,sun,31,21,21,LEMON)
+            oval(r,sun,31,19,19,0x121224)
+            oval(r,sun,34,43,3,GOLD)
+            box(r,sun-51,34,102,1,LEMON)
+        }
+    } else {
+        oval(r,sun,28,21,21,LEMON)
+        oval(r,sun+1,26,17,17,PAPER)
+        for k in 0..4 {
+            let x = k.to_i32()*118-30-(t*4.0%118.0).to_i32()
+            cumulus(r,x,21+((k+season)*13%27).to_i32(),if area==1 { PINK } else { WHITE })
+        }
+    }
+    for k in 0..8 {
+        let x = k.to_i32()*54-(t*4.0%54.0).to_i32()
+        let h = if area==3 { 42 } else { 18 }
+        oval(r,x,77,41,h+((k+season)*9%15).to_i32(),a3[area])
+        if area==3 { oval(r,x,44,21,11,FROST) }
+    }
+    if area==0 || area==1 || area==5 || area==7 {
+        cottages(r,t,area==1 || area==5,a4[area],if area==1 || area==5 { LEMON } else { ICE })
+    } else {
+        for k in 0..12 {
+            let x = k.to_i32()*37-(t*13.0%37.0).to_i32()
+            oval(r,x,81,28,6+(k.to_i32()*17%16),a4[area])
+            if area==2 {
+                box(r,x-1,46,3,26,a4[area])
+                oval(r,x,47,8,10,a4[area])
+            }
+        }
+    }
+    box(r,0,78,r.w,35,NAVY)
+    box(r,0,80,r.w,3,ALLOY)
+    box(r,0,83,r.w,3,DUSK)
+    for k in 0..9 {
+        let x = k.to_i32()*54-(t*97.0%54.0).to_i32()
+        box(r,x,101,28,2,LEMON)
+        rect(r,x+6,73,4,6,PAPER)
+        box(r,x+6,74,4,2,RED)
+    }
+    let left = if moving { r.w/2-36+rounded(17.0*(t*0.9).sin()) } else { r.w/2-38 }
+    coach(r,a.art,left,49,t,moving)
+    if a.trip.phase==2 { put(r,a.art.icons[LETTER],left+75,44,28,28) }
+    if a.trip.phase==3 { put(r,a.art.icons[CHECK],left+75,45,29,29) }
+}

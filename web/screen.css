@@ -1,0 +1,78 @@
+:root {
+  background-color: #181b39;
+  color-scheme: dark;
+  color: #fffdf5;
+  font: 700 1rem system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: radial-gradient(ellipse at center, #394969 0, transparent 78%),
+    radial-gradient(#344165 1px, transparent 1.5px) 0 0/14px 14px;
+  overscroll-behavior: none;
+}
+main {
+  position: relative;
+  aspect-ratio: var(--ratio);
+  width: min(100%, calc(var(--ratio) * (100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))), 1920px);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  isolation: isolate;
+  box-shadow: 0 0 0 2px #15172e, 0 18px 56px #10122a80;
+}
+canvas { display: block; width: 100%; height: 100% }
+#actions, #reader { position: absolute; inset: 0 }
+#reader { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+#actions button {
+  position: absolute;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border: none;
+  background: transparent;
+  touch-action: none;
+  color: transparent;
+  outline: none;
+}
+#actions button:focus-visible {
+  outline: 3px solid white;
+  box-shadow: 0 0 0 6px #3237d0;
+  z-index: 1;
+}
+#message { text-align: center; padding: 1rem; max-width: 24rem }
+#message img { image-rendering: pixelated }
+#message button {
+  font: inherit;
+  background: #61f5c2;
+  color: #171932;
+  padding: .6rem 1rem;
+  border: 0;
+  border-radius: .4rem;
+  cursor: pointer;
+}
+main { container-type: inline-size }
+#name {
+  position: absolute;
+  background: transparent;
+  border: none;
+  padding: 0 2%;
+  outline-color: #36539c;
+  font: 800 max(16px,1.8cqw) system-ui, sans-serif;
+  color: #24243e;
+  caret-color: #a42046;
+  touch-action: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#name::placeholder { color: #596185 }
+@media (max-aspect-ratio: 26/25) {
+  #name { font-size: max(16px,3.8cqw) }
+}

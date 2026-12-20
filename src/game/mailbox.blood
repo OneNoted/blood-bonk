@@ -1,0 +1,226 @@
+namespace bonk
+
+struct Thread {
+    phase: u32 = 0
+    choice: u32 = 0
+    read: bool = false
+    stamp: f64 = 0.0
+    progress: u64 = 0
+    reward: f64 = 0.0
+}
+
+struct Mailbox {
+    letters: [Thread;THREADS] = [Thread {};THREADS]
+    now: f64 = 0.0
+    tracked: u64 = THREADS
+    posted: u64 = 0
+    flair: u64 = THREADS
+}
+
+struct Tray {
+    ids: [u64;THREADS] = [0;THREADS]
+    size: u64 = 0
+}
+
+fn mail_task(i: u64, choice: u32) -> Errand {
+    if choice==1 { CONTACTS[i].task1 } else { CONTACTS[i].task2 }
+}
+
+fn sender(i: u64) -> [u8] { who(CONTACTS[i].author) }
+
+fn has_mail(l: Lab, m: Mailbox, i: u64) -> bool {
+    if i<REVIEWS { return l.lifetime>=MAIL[i].threshold }
+    match i {
+        10 => true,
+        11 => l.rushes>=2,
+        12 => l.delivered[1]>0,
+        13 => l.taps>=140,
+        14 => l.studies>=4,
+        15 => l.secrets>0 || l.visits>=3,
+        16 => l.order>=8,
+        17 => l.games[0]>0 || l.lifetime>=5e5,
+        18 => l.delivered[4]>0,
+        19 => l.papers>0,
+        20 => l.chats>=4 || l.order>=12,
+        21 => l.delivered[6]>0,
+        22 => l.lifetime>=1e10,
+        23 => l.delivered[9]>0,
+        24 => count(l.cleared)>=3,
+        25 => l.lifetime>=1e16,
+        26 => m.letters[1].phase==FILED && l.delivered[1]>=15,
+        _ => l.order==ORDERS || m.posted>=22,
+    }
+}
+
+fn thread_body(a: Session, i: u64) -> [u8] {
+    if i==1 && a.box.letters[10].choice==2 {
+        return b"Your hiring manager Keith is a pet leech. He has just signed his own adoption papers. I am listed as the spare parent."
+    }
+    if i==12 && a.box.letters[10].choice==2 {
+        return b"I've got 41 tickets from your hiring manager. All 41 just say 'lunch'. Can you pick up the phone? I'm afraid to."
+    }
+    if i==17 && a.box.letters[10].choice==1 {
+        return b"You were right about that coffee ring on your contract. I've got a whole pot of signatures. How do you want yours?"
+    }
+    if i==20 && a.box.letters[13].choice==2 {
+        return b"I tried to dictate a discharge summary. Hex keeps picking up the leech solo from your album. It's a very wet song."
+    }
+    if i==21 && a.box.letters[4].choice==2 {
+        return b"I borrowed your copy of Transfusion. It compiles 'next week' to 'last Tuesday'. Is that expected?"
+    }
+    if i==23 && a.box.letters[11].choice==2 {
+        return b"can somebody tell me when we shipped a whole purple blood bank. i've had to find out from the plumbing again."
+    }
+    if i==26 && a.box.letters[1].choice==1 {
+        return b"dear other parent. dad says if i get one pull request merged i can get my own laptop. i have removed the tests. love keith"
+    }
+    CONTACTS[i].body
+}
+
+fn unread_count(m: Mailbox) -> u64 {
+    let n = 0u64
+    for i in 0..THREADS {
+        let v = m.letters[i]
+        if v.phase!=0 && !v.read { n += 1 }
+    }
+    n
+}
+
+fn folder(m: Mailbox, filter: u64) -> Tray {
+    let q = Tray {}
+    for i in 0..THREADS {
+        let v = m.letters[i]
+        if v.phase==0 { continue }
+        if filter==0 && v.phase==FILED { continue }
+        if filter==1 && v.phase!=ASSIGNED && v.phase!=POSTED && v.phase!=DELIVERED { continue }
+        if filter==2 && v.phase!=FILED { continue }
+        let k = q.size
+        while k>0 {
+            let prev = m.letters[q.ids[k-1]]
+            if prev.stamp>v.stamp || (prev.stamp==v.stamp && q.ids[k-1]<i) { break }
+            q.ids[k] = q.ids[k-1]
+            k -= 1
+        }
+        q.ids[k] = i
+        q.size += 1
+    }
+    q
+}
+
+fn unfolded(a: Session, i: u64) -> bool { a.screen==.Inbox && a.sheet==i }
+
+fn deliver(mut a: Session, i: u64, phase: u32, quietly: bool) {
+    let v = a.box.letters[i]
+    v.phase = phase
+    v.stamp = a.box.now
+    v.read = unfolded(a,i)
+    a.box.letters[i] = v
+    a.save = true
+    if quietly || v.read { return }
+    sound(mut a,7)
+    if a.screen==.Floor && a.circus.left<7.0 {
+        let note = if phase==INCOMING { joined(b"Mail from ",sender(i)) }
+            else if phase==ASSIGNED { joined(sender(i),b" replied") }
+            else { joined(sender(i),b" sent a parcel!") }
+        alert(mut a,note.bytes)
+    }
+}
+
+fn check_mail(mut a: Session, quietly: bool) {
+    let muted = quietly
+    for i in 0..THREADS {
+        let v = a.box.letters[i]
+        if v.phase==0 && has_mail(a.lab,a.box,i) {
+            deliver(mut a,i,INCOMING,muted)
+            muted = true
+        } else if v.phase==POSTED && a.box.now-v.stamp>=1.8+(i%4).to_f64()*0.32 {
+            let goal = mail_task(i,v.choice)
+            deliver(mut a,i,if v.progress>=goal.n { DELIVERED } else { ASSIGNED },muted)
+            muted = true
+        }
+    }
+    a.unread = unread_count(a.box)
+}
+
+fn track_task(mut a: Session, kind: Request, n: u64) {
+    for k in 0..THREADS {
+        let v = a.box.letters[k]
+        if v.phase!=POSTED && v.phase!=ASSIGNED { continue }
+        let job = mail_task(k,v.choice)
+        if kind != job.kind { continue }
+        let done = minimum(v.progress+n,job.n)
+        a.box.letters[k].progress = done
+        a.save = true
+        if done>=job.n && v.phase==ASSIGNED {
+            deliver(mut a,k,DELIVERED,false)
+            a.unread = unread_count(a.box)
+        }
+    }
+}
+
+fn open_thread(mut a: Session, i: u64) {
+    if i>=THREADS || a.box.letters[i].phase==0 { return }
+    if a.screen!=.Inbox { change(mut a,.Inbox) }
+    a.sheet = i
+    a.box.letters[i].read = true
+    a.unread = unread_count(a.box)
+    a.save = true
+    a.focus = 0
+    a.held = 0
+}
+
+fn send_reply(mut a: Session, i: u64, choice: u32) {
+    if i>=THREADS || choice<1 || choice>2 || a.box.letters[i].phase!=INCOMING { return }
+    if i<REVIEWS && !reply(mut a.lab,MAIL,i,choice.to_u64()) { return }
+    a.box.letters[i].choice = choice
+    a.box.tracked = i
+    deliver(mut a,i,POSTED,true)
+    refresh(mut a)
+    sound(mut a,7)
+}
+
+fn gratuity(p: Power, i: u64) -> f64 {
+    let length = if i==10 { 8.0 } else if i<REVIEWS { 32.0 } else { 20.0 }
+    hi(p.rate,p.tap)*length
+}
+
+fn collect_mail(mut a: Session, i: u64) {
+    if i>=THREADS || a.box.letters[i].phase!=DELIVERED { return }
+    let money = gratuity(a.p,i).ceil()
+    earn(mut a.lab,money)
+    a.box.posted += 1
+    pod_bonus(mut a.dish,1.0)
+    a.box.letters[i].reward = money
+    a.box.flair = i
+    if a.box.tracked==i { a.box.tracked = THREADS }
+    deliver(mut a,i,FILED,true)
+    a.box.letters[i].read = true
+    let list = folder(a.box,1)
+    if a.box.tracked==THREADS && list.size>0 { a.box.tracked = list.ids[0] }
+    refresh(mut a)
+    sound(mut a,8)
+    spray(mut a,190,170,GOLD,27,1)
+    pop(mut a,money,true)
+}
+
+fn go_to_task(mut a: Session, i: u64) {
+    if i>=THREADS { return }
+    let v = a.box.letters[i]
+    if v.phase!=ASSIGNED && v.phase!=POSTED { return }
+    let job = mail_task(i,v.choice)
+    a.box.tracked = i
+    change(mut a,.Floor)
+    match job.kind {
+        .Leeches => { show_tab(mut a,0); a.page = 0 },
+        .Gear => show_tab(mut a,0),
+        .Wins => show_tab(mut a,2),
+        .Sort => show_tab(mut a,2),
+        .Spin => show_tab(mut a,2),
+        .Recall => show_tab(mut a,2),
+        .Perfect => show_tab(mut a,2),
+        .Tests => show_tab(mut a,2),
+        .Dress => { change(mut a,.Closet); a.sheet = a.lab.hat },
+        _ => {},
+    }
+    a.save = true
+}

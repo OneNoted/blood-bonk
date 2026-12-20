@@ -1,0 +1,196 @@
+namespace bonk
+
+const FIELD_TRIPS: i32 = 360
+const DEPART: i32 = 361
+const MAP: i32 = 362
+const TRAVEL_NEXT: i32 = 363
+const TRAVEL_CHOICE: i32 = 364
+const TRAVEL_AGAIN: i32 = 366
+const TRAVEL_BACK: i32 = 367
+const STOP: i32 = 370
+
+fn trip_control(mut a: Session, id: i32) {
+    if id==CLOSE_TRIP { change(mut a,.Floor); return }
+    if id==FIELD_TRIPS || id==TRAVEL_BACK { change(mut a,.Trip); return }
+    if id==MAP { change(mut a,.Map); return }
+    if a.screen==.Map && id>=STOP && id<STOP+24 {
+        let n = (id-STOP).to_u64()
+        if n>frontier(a.trip) || a.trip.phase==1 || a.trip.phase==2 { return }
+        pick_stop(mut a.trip,n)
+        change(mut a,.Trip)
+        a.save = true
+        return
+    }
+    if a.screen!=.Trip { return }
+    let place = a.trip.destination
+    if id==DEPART && leave(mut a.trip,place) {
+        sound(mut a,7)
+        a.save = true
+    }
+    if id==TRAVEL_CHOICE || id==TRAVEL_CHOICE+1 {
+        if souvenir(mut a.trip,a.p,(id-TRAVEL_CHOICE).to_u64()) {
+            earn(mut a.lab,a.trip.pay)
+            if a.trip.new {
+                pod_bonus(mut a.dish,2.0+(place/6).to_f64())
+                a.circus.tickets += 1
+            }
+            refresh(mut a)
+            sound(mut a,8)
+        }
+    }
+    if a.trip.phase==3 {
+        if id==TRAVEL_NEXT { pick_stop(mut a.trip,frontier(a.trip)); a.save = true }
+        if id==TRAVEL_AGAIN { pick_stop(mut a.trip,place); a.save = true }
+    }
+}
+
+fn district(d: u64) -> [u8] {
+    match d/3 {
+        0 => b"On campus",
+        1 => b"Downtown",
+        2 => b"Red Valley",
+        3 => b"Outer veins",
+        4 => b"Red moon",
+        5 => b"Elsewhen",
+        6 => b"Deep space",
+        _ => b"Beyond",
+    }
+}
+
+fn boarding_pass(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, edge: i32) {
+    let ride = a.trip
+    let d = ride.destination
+    let h = if a.portrait { 49 } else { 37 }
+    let head = if ride.phase==1 { b"On the road" } else if visited(ride,d) { b"Return trip" } else { b"Next departure" }
+    text(r,x,y+1,head,INK,TITLE)
+    let timing = if ride.phase==1 { clock(ride.remaining) } else { clock(fare_time(ride,d)) }
+    right(r,x+w,y+2,timing.bytes,PINE,TITLE)
+    let tick = y+if a.portrait { 29 } else { 23 }
+    let progress = if ride.phase==1 { 1.0-ride.remaining/ride.duration } else { 0.0 }
+    counter(r,x,tick,w,11,progress,NAVY,JADE,MINT)
+    put(r,a.art.icons[DROP],x+rounded((w-18).to_f64()*progress),tick-4,18,18)
+    let msg = if ride.phase==1 { b"Keith keeps driving offline. Bonks, trials and merges get him there faster." }
+        else { b"Bring back a souvenir for a permanent perk. Every stop has two. Return trips are quicker." }
+    let _ = paragraph(r,x,tick+if a.portrait { 31 } else { 23 },w,msg,MID,BODY)
+    if ride.phase==1 {
+        let saved = joined(b"Time saved    ",duration(ride.savings).bytes)
+        fit(r,x+w/2,edge-h-if a.portrait { 32 } else { 19 },w,saved.bytes,PINE,BOLD,true)
+        button(r,mut a,CLOSE_TRIP,x,edge-h,w,h,b"Back to the lab",MINT)
+    } else {
+        let price = amount(b"Trip pays  +",trip_pay(a.p,fare_time(ride,d)),b" drops")
+        fit(r,x+w/2,edge-h-if a.portrait { 32 } else { 19 },w,price.bytes,PINE,BOLD,true)
+        button(r,mut a,DEPART,x,edge-h,w,h,b"Send Keith",GOLD)
+    }
+}
+
+const CLOSE_TRIP: i32 = 368
+
+fn trip_view(r: Canvas, mut a: Session) {
+    let w = window(r,mut a,b"Keith's field trips",BOX,402,515)
+    let x = w.x+14
+    let y = w.y+if a.portrait { 64 } else { 52 }
+    let span = w.w-28
+    let j = a.trip
+    let i = j.destination
+    let stop = ROUTES[i]
+    let name = tag(b"#",i+1,b"   ")
+    add(mut name,stop.stop)
+    let book = tag(b"Map  ",count(j.stops),b"/48")
+    fit(r,x,y+8,span-118,name.bytes,INK,TITLE,false)
+    button(r,mut a,MAP,x+span-108,y-2,108,if a.portrait { 39 } else { 32 },book.bytes,FROST)
+    let top = y+if a.portrait { 48 } else { 38 }
+    let height = if a.portrait { 126 } else { 112 }
+    let tex = a.art.road
+    panorama(target(r,tex),a,i)
+    soft(r,x-1,top-2,span+2,height+4,INK)
+    put(r,tex,x+1,top,span-2,height)
+    chip(r,x+8,top+7,district(i),NAVY)
+    let info = top+height+if a.portrait { 20 } else { 15 }
+    let end = w.bottom-12
+    if j.phase<=1 {
+        boarding_pass(r,mut a,x,info,span,end)
+    } else if j.phase==2 {
+        let _ = paragraph(r,x,info,span,stop.story,INK,BODY)
+        let h = if a.portrait { 53 } else { 39 }
+        for k in 0..2 {
+            let at = end-(2-k.to_i32())*(h+4)
+            let known = j.stops[i*2+k]
+            let side = if k==0 { stop.a } else { stop.b }
+            let bonus = if known { b"Collected" } else if k==0 { b"Bonks +2%" } else { b"Gear +2%" }
+            let id = TRAVEL_CHOICE+k.to_i32()
+            let hot = zone(mut a,id,x,at,span,h,side)
+            let fill = if hot { SEAFOAM } else if known { FROST } else { WHITE }
+            capsule(r,x,at,span,h,fill,WHITE,STEEL)
+            put(r,a.art.icons[if known { CHECK } else if k==0 { HAND } else { BOX }],x+10,at+(h-23)/2,21,21)
+            let text_y = at+(h-SIZES[font_id(r,BOLD)]*3/8)/2-1
+            fit(r,x+38,text_y,span-143,side,INK,BOLD,false)
+            right(r,x+span-12,text_y+1,bonus,PINE,LABEL)
+        }
+    } else {
+        let story = if j.choice==0 { stop.first } else { stop.second }
+        let _ = paragraph(r,x,info,span,story,INK,BODY)
+        let h = if a.portrait { 48 } else { 36 }
+        let pos = end-h-if a.portrait { 90 } else { 67 }
+        soft(r,x,pos,span,if a.portrait { 76 } else { 57 },if j.new { 0xffe6a3 } else { SEAFOAM })
+        let pos_y = pos+if a.portrait { 15 } else { 10 }
+        put(r,a.art.souvenirs[i*2+j.choice],x+5,pos_y-3,45,43)
+        let item = if j.choice==0 { stop.prize_a } else { stop.prize_b }
+        let boost = if j.choice==0 { b"Bonks +2%" } else { b"Gear +2%" }
+        fit(r,x+56,pos_y,span-162,item,INK,TITLE,false)
+        right(r,x+span-10,pos_y+1,if j.new { boost } else { b"Revisit" },PINE,LABEL)
+        let reward = amount(b"+",j.pay,b" drops")
+        if j.new {
+            add(mut reward,b"    +")
+            digits(mut reward,2+i/6)
+            add(mut reward,b" pods    +1 soda")
+        }
+        fit(r,x+56,pos_y+if a.portrait { 27 } else { 21 },span-66,reward.bytes,INK,BOLD,false)
+        let half = (span-6)/2
+        button(r,mut a,TRAVEL_AGAIN,x,end-h,half,h,b"Revisit",FROST)
+        button(r,mut a,TRAVEL_NEXT,x+half+6,end-h,half,h,b"Next stop",MINT)
+    }
+}
+
+fn map_view(r: Canvas, mut a: Session) {
+    let w = window(r,mut a,b"Route map",BOOK,394,577)
+    let mobile = a.portrait
+    let top = w.y+if mobile { 68 } else { 53 }
+    let x = w.x+11
+    let step = if mobile { 51 } else { 34 }
+    let width = w.w-22
+    let third = if mobile { 75 } else { 80 }
+    let j = a.trip
+    let in_transit = j.phase==1 || j.phase==2
+    let frontier = frontier(j)
+    for k in 0..8 {
+        let y = top+k.to_i32()*step
+        let band = width-third*3-5
+        rect(r,x,y,band,step-4,if k<=frontier/3 { NAVY } else { MID })
+        fit(r,x+band/2,y+step/2-if mobile { 8 } else { 7 },band-5,district(k*3),WHITE,BOLD,true)
+        for n in 0..3 {
+            let i = k*3+n
+            let current = j.destination==i
+            let at = x+band+6+third*n.to_i32()
+            let eligible = !in_transit && i<=frontier
+            let hot = if eligible { zone(mut a,STOP+i.to_i32(),at,y,third-4,step-4,ROUTES[i].stop) } else { false }
+            let bg = if current { GOLD } else if hot { MINT } else if i>frontier { ALLOY } else { WHITE }
+            soft(r,at,y,third-4,step-4,bg)
+            let number = integer(i+1)
+            text(r,at+7,y+(step-5)/2-5,number.bytes,INK,BOLD)
+            let y0 = y+(step-5)/2-9
+            if i>frontier { put(r,a.art.icons[LOCK],at+third-32,y0,18,18) }
+            else {
+                for side in 0..2 {
+                    let pick = at+third-45+side.to_i32()*18
+                    if j.stops[2*i+side] { put(r,a.art.souvenirs[2*i+side],pick,y0,18,18) }
+                    else { rect(r,pick+3,y0+3,12,12,STEEL); rect(r,pick+4,y0+4,10,10,bg) }
+                }
+            }
+        }
+    }
+    let bottom = w.bottom-if mobile { 62 } else { 44 }
+    let count = tag(b"",count(j.stops),b" / 48 souvenirs")
+    text(r,x+4,bottom-21,count.bytes,MID,BOLD)
+    right(r,x+width-4,bottom-21,if in_transit { b"Trip in progress" } else { b"Pick a stop" },PINE,BOLD)
+    button(r,mut a,TRAVEL_BACK,x,bottom,width,if mobile { 46 } else { 32 },b"Back to Keith",MINT)
+}

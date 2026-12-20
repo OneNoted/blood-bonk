@@ -1,0 +1,175 @@
+namespace bonk
+
+const CHOIR: i32 = 440
+const REWIND: i32 = 441
+const FORWARD: i32 = 442
+const PLAY_SONG: i32 = 443
+const AIR: i32 = 444
+const SLOWER: i32 = 445
+const FASTER: i32 = 446
+const DRUM: i32 = 447
+const ERASE_TAPE: i32 = 448
+const BEAT: i32 = 450
+const SINGER: i32 = 470
+const SYLLABLE: [[u8];12] = [b"C3",b"E3",b"G3",b"A3",b"C4",b"D4",b"E4",b"G4",b"A4",b"B4",b"C5",b"Rest"]
+const KEYBOARD: [i32;12] = [81,87,69,82,84,89,65,83,68,70,71,72]
+
+fn reset_beat(mut a: Session) {
+    a.audio.until = 0.0
+    a.audio.step = 0
+}
+
+fn choir_action(mut a: Session, id: i32) {
+    if id==CHOIR {
+        change(mut a,.Choir)
+        a.deck = Deck {playing:a.tape.enabled && a.prefs.music}
+        reset_beat(mut a)
+        return
+    }
+    if a.screen!=.Choir { return }
+    let confirm = a.deck.sure
+    a.deck.sure = false
+    if id==REWIND || id==FORWARD {
+        preset(mut a.tape,id==FORWARD)
+        a.deck.cursor = 0
+        reset_beat(mut a)
+    }
+    if id==PLAY_SONG {
+        a.deck.playing = !a.deck.playing
+        reset_beat(mut a)
+    }
+    if id==AIR {
+        a.tape.enabled = !(a.tape.enabled && a.prefs.music)
+        a.prefs.music = a.tape.enabled
+        a.deck.playing = a.tape.enabled
+    }
+    if id==SLOWER || id==FASTER {
+        let v = a.tape.tempo
+        a.tape.tempo = if id==SLOWER { maximum(60,v-5) } else { minimum(180,v+5) }
+        if a.tape.track==TRACKS { a.tape.own_tempo = a.tape.tempo }
+    }
+    if id==DRUM { a.tape.drums = !a.tape.drums }
+    if id==ERASE_TAPE {
+        if a.tape.recorded && !confirm { a.deck.sure = true; return }
+        a.tape.notes = [0;BEATS]
+        a.tape.recorded = true
+        a.tape.track = TRACKS
+        a.tape.own_tempo = a.tape.tempo
+        a.deck.cursor = 0
+        a.deck.playing = false
+        reset_beat(mut a)
+    }
+    if id>=BEAT && id<BEAT+16 {
+        let i = (id-BEAT).to_u64()
+        a.deck.cursor = i
+        let pitch = pitch_at(a.tape,i)
+        if pitch>0 && !a.deck.playing { sing(mut a,pitch-1) }
+        return
+    }
+    if id>=SINGER && id<SINGER+12 {
+        if a.tape.track<TRACKS && a.tape.recorded && !confirm { a.deck.sure = true; return }
+        let k = (id-SINGER).to_u64()
+        if k<SINGERS { sing(mut a,k) }
+        a.deck.pressed = k
+        a.deck.pressed_at = a.age
+        record_note(mut a.tape,a.deck.cursor,(k+1)%12)
+        a.deck.cursor = (a.deck.cursor+1)%BEATS
+    }
+    a.save = true
+}
+
+fn instrument_key(mut a: Session, code: i32) {
+    if code==32 { choir_action(mut a,PLAY_SONG); return }
+    if code==37 || code==39 { choir_action(mut a,BEAT+turn(a.deck.cursor,BEATS,code==39).to_i32()); return }
+    for k in 0..KEYBOARD.len {
+        if KEYBOARD[k]==code { choir_action(mut a,SINGER+k.to_i32()); return }
+    }
+}
+
+fn beat_pad(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32, i: u64) {
+    let v = pitch_at(a.tape,i)
+    let name = if v>0 { SYLLABLE[v-1] } else { b"-" }
+    let label = tag(b"Beat ",i+1,b"  ")
+    add(mut label,if v>0 { name } else { b"Rest" })
+    let hot = zone(mut a,BEAT+i.to_i32(),x,y,w,h,label.bytes)
+    let live = a.deck.playing && (a.audio.step+15)%16==i
+    let edit = i==a.deck.cursor
+    let color = if v>0 { ROSTER[v-1] } else { STEEL }
+    let stroke = if edit { GOLD } else if hot { ICE } else if live { MINT } else { NIGHT }
+    soft(r,x,y,w,h,stroke)
+    let bg = if live { WHITE } else if i%4==0 { DUSK } else { NAVY }
+    rect(r,x+2,y+2,w-4,h-4,bg)
+    let cy = y+h/2
+    let dy = if a.portrait { 6 } else { 5 }
+    middle(r,x+w/2,cy-dy-2,name,if live { INK } else if v==0 { ALLOY } else { WHITE },BOLD)
+    rect(r,x+5,y+h-7,w-10,4,color)
+}
+
+fn choir_key(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32, k: u64) {
+    let pitch = SYLLABLE[k]
+    let id = SINGER+k.to_i32()
+    let hot = zone(mut a,id,x,y,w,h,pitch)
+    let on = (a.deck.playing && pitch_at(a.tape,(a.audio.step+15)%16)==(k+1)%12) || (a.age-a.deck.pressed_at<0.24 && a.deck.pressed==k)
+    let held = a.held==id
+    let py = y+if held { 2 } else { 0 }
+    let glow = if k==SINGERS { ALLOY } else { ROSTER[k] }
+    capsule(r,x,py,w,h-(py-y),if on { glow } else if hot { SEAFOAM } else { WHITE },WHITE,if on { INK } else { STEEL })
+    let cx = x+w/2
+    if k<SINGERS {
+        vial(r,cx,py+h/2-if a.portrait { 8 } else { 7 },k,on,time(a))
+    } else {
+        let top = py+h/2-14
+        rect(r,cx-7,top,5,16,MID)
+        rect(r,cx+3,top,5,16,MID)
+    }
+    middle(r,cx,py+h-if a.portrait { 22 } else { 15 },pitch,INK,if a.portrait { BOLD } else { LABEL })
+}
+
+fn choir_view(r: Canvas, mut a: Session) {
+    let w = window(r,mut a,b"Flask FM",SOUND,398,542)
+    let phone = a.portrait
+    let x = w.x+10
+    let y = w.y+if phone { 64 } else { 50 }
+    let span = w.w-20
+    let header = if phone { 43 } else { 30 }
+    button(r,mut a,REWIND,x,y,header,header,b"<",FROST)
+    button(r,mut a,FORWARD,x+span-header,y,header,header,b">",FROST)
+    fit(r,w.cx,y+if phone { 14 } else { 8 },span-header*2-8,current_track(a.tape),INK,TITLE,true)
+    let row = y+header+if phone { 12 } else { 7 }
+    let pad = if phone { 43 } else { 31 }
+    well(r,x,row,span,pad*2+10,NIGHT)
+    for k in 0..BEATS {
+        let c = (k%8).to_i32()
+        let left = x+5+(span-9)*c/8
+        let right = x+5+(span-9)*(c+1)/8
+        beat_pad(r,mut a,left,row+6+(k/8).to_i32()*pad,right-left-1,pad-2,k)
+    }
+    let tip = row+pad*2+if phone { 22 } else { 16 }
+    let next = tag(b"Beat ",a.deck.cursor+1,b"    Pick a flask or rest")
+    let hint = if a.deck.sure { joined(b"Tap again to replace your mix",b"") } else { next }
+    fit(r,w.cx,tip,span,hint.bytes,if a.deck.sure { RUBY } else { MID },BOLD,true)
+    let keys = tip+if phone { 25 } else { 17 }
+    let size = if phone { 78 } else { 59 }
+    for k in 0..12 {
+        let c = (k%6).to_i32()
+        let left = x+(span+3)*c/6
+        let right = x+(span+3)*(c+1)/6
+        choir_key(r,mut a,left,keys+size*(k/6).to_i32(),right-left-3,size-3,k)
+    }
+    let row2 = keys+size*2+if phone { 10 } else { 6 }
+    let h = if phone { 44 } else { 32 }
+    let bpm = tag(b"",a.tape.tempo,b" BPM")
+    let tempo_w = span/2-4
+    button(r,mut a,SLOWER,x,row2,h,h,b"-",FROST)
+    button(r,mut a,FASTER,x+tempo_w-h,row2,h,h,b"+",FROST)
+    fit(r,x+tempo_w/2,row2+if phone { 15 } else { 10 },tempo_w-h*2-5,bpm.bytes,INK,BOLD,true)
+    let right = x+tempo_w+8
+    let part = (span-tempo_w-12)/2
+    button(r,mut a,DRUM,right,row2,part,h,b"Drums",if a.tape.drums { MINT } else { FROST })
+    button(r,mut a,ERASE_TAPE,right+part+4,row2,part,h,if a.deck.sure { b"Clear?" } else { b"Clear" },if a.deck.sure { PINK } else { FROST })
+    let bottom = w.bottom-if phone { 65 } else { 51 }
+    let high = if phone { 52 } else { 40 }
+    let active = a.tape.enabled && a.prefs.music
+    button(r,mut a,PLAY_SONG,x,bottom,tempo_w,high,if a.deck.playing { b"Stop" } else { b"Play loop" },if a.deck.playing { PINK } else { GOLD })
+    button(r,mut a,AIR,right,bottom,span-tempo_w-8,high,if active { b"On air!  Turn off" } else { b"Use in lab" },if active { MINT } else { FROST })
+}

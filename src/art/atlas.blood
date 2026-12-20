@@ -1,0 +1,77 @@
+namespace bonk
+
+struct Art {
+    paint: u64 = RECIPES
+    fizzy: [Tile;5] = [Tile {};5]
+    faces: [Tile;5] = [Tile {};5]
+    hats: [Tile;HATS] = [Tile {};HATS]
+    icons: [Tile;SYMBOLS] = [Tile {};SYMBOLS]
+    gear: [Tile;STATIONS+10] = [Tile {};STATIONS+10]
+    pals: [Tile;CREATURES] = [Tile {};CREATURES]
+    souvenirs: [Tile;SOUVENIRS] = [Tile {};SOUVENIRS]
+    road: Tile = Tile {}
+    room: Tile = Tile {}
+    doctor: Tile = Tile {}
+    dax: Tile = Tile {}
+    head: Tile = Tile {}
+    stage: Tile = Tile {}
+}
+
+fn artwork(r: Canvas) -> Art {
+    let v = Art {}
+    r.p[1] = 1450002
+    v.room = workroom(r)
+    v.road = texture(r,350,112)
+    for i in 0..SOUVENIRS { v.souvenirs[i] = souvenir_tile(r,i) }
+    for i in 0..SYMBOLS { v.icons[i] = symbol(r, i) }
+    for i in 0..5 {
+        v.faces[i] = specimen(r,i.to_i32())
+        v.fizzy[i] = texture(r,v.faces[i].w,v.faces[i].h)
+    }
+    for i in 0..HATS { v.hats[i] = accessory(r, i) }
+    for i in 0..STATIONS {
+        v.gear[i] = if i<15 { instrument(r,i) } else { supply(r,i) }
+    }
+    for i in 0..10 { v.gear[STATIONS+i] = instrument(r,15+i) }
+    for i in 0..CREATURES {
+        v.pals[i] = texture(r,32,32)
+        make_pal(target(r,v.pals[i]),i+1)
+    }
+    v.dax = dax_card(r)
+    v.head = duplicate(r)
+    v.stage = texture(r,360,188)
+    v.doctor = texture(r, 24, 26)
+    portrait(target(r, v.doctor), 0, 0)
+    v
+}
+
+fn icon(r: Canvas, v: Art, i: u64, x: i32, y: i32) {
+    put(r, v.icons[i], x, y, 16, 16)
+}
+
+fn mix_tint(r: Canvas, mut art: Art, id: u64) {
+    if id==art.paint { return }
+    art.paint = id
+    let tint = MENU[id].tint
+    for i in 0..5 {
+        let source = art.faces[i]
+        let dest = art.fizzy[i]
+        for j in 0..(source.w*source.h).to_u64() {
+            let at = j.to_i32()
+            let pixel = r.p[source.base+at]
+            let red = pixel&255u32
+            let green = (pixel>>8u32)&255u32
+            let blue = (pixel>>16u32)&255u32
+            let value = pixel
+            if red>green+42 && red>blue+20 && red>120 {
+                let glow = green/5
+                let t = red-glow
+                let r1 = (t*((tint>>16u32)&255u32))/255u32+glow
+                let g1 = (t*((tint>>8u32)&255u32))/255u32+glow
+                let b1 = (t*(tint&255u32))/255u32+glow
+                value = 0xff000000u32|r1|(g1<<8u32)|(b1<<16u32)
+            }
+            r.p[dest.base+at] = value
+        }
+    }
+}

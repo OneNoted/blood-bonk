@@ -1,0 +1,377 @@
+namespace bonk
+
+fn header(r: Canvas, mut a: Session) {
+    if a.portrait {
+        logo(r,8,15,2)
+        square(r,mut a,INBOX,LETTER,160,4,40,b"Lab inbox",a.unread > 0)
+        square(r,mut a,LOG,BOOK,204,4,40,b"Lab journal",yield_for(a.lab.run) > 0)
+        square(r,mut a,HATS_BUTTON,HAT,248,4,40,b"Dress Globert",false)
+        square(r,mut a,MEDAL_CASE,TROPHY,292,4,40,b"Badge case",a.earned > a.age)
+        square(r,mut a,CONFIG,COG,336,4,40,b"Settings",a.save_error || a.cloud.status==4)
+        drive_strip(r,mut a,8,50,368,38)
+    } else {
+        logo(r,13,12,3)
+        drive_strip(r,mut a,236,4,202,38)
+        square(r,mut a,INBOX,LETTER,448,7,33,b"Lab inbox",a.unread > 0)
+        square(r,mut a,LOG,BOOK,485,7,33,b"Lab journal",yield_for(a.lab.run)>0 && a.lab.papers==0)
+        square(r,mut a,HATS_BUTTON,HAT,522,7,33,b"Dress Globert",false)
+        square(r,mut a,MEDAL_CASE,TROPHY,559,7,33,b"Badge case",a.earned>a.age)
+        square(r,mut a,VOLUME,if a.prefs.sound { SOUND } else { MUTE },596,7,33,b"Toggle sound",false)
+        square(r,mut a,CONFIG,COG,633,7,33,b"Settings",a.save_error || a.cloud.status==4)
+    }
+}
+
+fn drive_strip(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32) {
+    let hot = zone(mut a,DRIVE,x,y,w,h,b"Live standings and blood drive")
+    let live = a.live
+    let level = tier(live.board)
+    let glow = live.connected && drive_boost(live.epoch.to_u32())
+    soft(r,x,y+1,w,h,WHITE)
+    soft(r,x,y,w,h,INK)
+    rect(r,x+2,y+2,w-4,h-4,if hot { 0x285574 } else { 0x253754 })
+    put(r,a.art.icons[if level>0 { TROPHY } else { HEART }],x+6,y+8,23,23)
+    if live.connected {
+        let until = clock(time_left(live))
+        let count = tag(b"",live.online.to_u64(),b" online")
+        let name = drive_name(live.board.event)
+        let side = if a.portrait { 65 } else { 49 }
+        fit(r,x+33,y+7,w-38-side,name,WHITE,BOLD,false)
+        right(r,x+w-9,y+8,until.bytes,if glow { GOLD } else { MINT },LABEL)
+        let fraction = live.board.total.to_f64()/threshold(live.board).to_f64()
+        let x1 = x+w-11-width(r,count.bytes,LABEL)
+        counter(r,x+33,y+23,x1-x-48,8,fraction,NIGHT,if glow { GOLD } else { POPPY },if glow { LEMON } else { PINK })
+        rect(r,x1-9,y+24,5,5,MINT)
+        right(r,x+w-9,y+22,count.bytes,ICE,LABEL)
+        if glow {
+            let at = x+w-side-10
+            glint(r,at,y+11,3,GOLD)
+        }
+    } else {
+        text(r,x+34,y+8,b"Blood drive",WHITE,BOLD)
+        text(r,x+34,y+21,if a.age < 5.0 { b"Connecting..." } else { b"Offline lab" },ALLOY,LABEL)
+        arrow(r,x+w-14,y+18,1,5,ICE)
+    }
+}
+
+fn display_counter(r: Canvas, a: Session, x: i32, y: i32) {
+    let lab = a.lab
+    let accent = if lab.rush > 0.0 { GOLD } else { MINT }
+    let pane = if a.prefs.strong { NIGHT } else { 0x163746u32 }
+    box(r,x,y,360,61,pane)
+    if !a.prefs.strong {
+        for k in 0..36 { box(r,x+k.to_i32()*10,y,1,61,0x1b4152) }
+        for k in 0..6 { box(r,x,y+1+k.to_i32()*10,360,1,0x1b4152) }
+    }
+    let n = amount(b"",lab.drops.floor(),if lab.drops.floor()==1.0 { b" drop" } else { b" drops" })
+    fit(r,x+180,y+8,235,n.bytes,WHITE,TOTAL,true)
+    pulse(r,x+13,y+20,accent)
+    pulse(r,x+300,y+20,accent)
+    let scan = (time(a)*25.0%47.0).to_i32()
+    for i in 0..2 {
+        let left = x+13+287*i.to_i32()
+        box(r,left+scan,y+31,2,1,accent)
+        for j in 0..8 { box(r,left+j.to_i32()*6,y+31,1,2,0x47828b) }
+    }
+    let tap = amount(b"",a.p.tap*active(lab,a.p),b" / bonk")
+    let rate = amount(b"",(a.p.rate+extra(a.experiments,a.p))*active(lab,a.p),b" / sec")
+    right(r,x+160,y+40,tap.bytes,PINK,TITLE)
+    box(r,x+180,y+38,1,15,0x538396)
+    text(r,x+201,y+40,rate.bytes,accent,TITLE)
+}
+
+fn scenery(r: Canvas, x: i32, y: i32, t: f64, lab: Lab) {
+    let ward = lab.ward
+    if ward<=1 {
+        let fog = lab.owned[20]>0 && !lab.studied[GLOBALS+STATIONS+20]
+        bay_view(r,x+110,y+18,t,ward==1,fog)
+        return
+    }
+    let theme = RESIDENCY[ward]
+    for j in 0..114 {
+        let dy = j.to_i32()
+        let inset = larger(0,12-dy/4)
+        let color = if j > 86 { theme.light } else { theme.dark }
+        box(r,x+110+inset,y+15+dy,140-inset*2,1,color)
+    }
+    if ward == 5 {
+        for i in 0..32 {
+            let px = x+124+(i.to_i32()*47)%115
+            let py = y+20+(i.to_i32()*79)%75
+            pixel(r,px,py,if (t+i.to_f64())%4.0 < 2.0 { ICE } else { WHITE })
+        }
+        oval(r,x+229,y+39,12,12,LEMON)
+    } else {
+        for i in 0..6 {
+            box(r,x+111,y+42+i.to_i32()*16,138,1,theme.light)
+            box(r,x+125+i.to_i32()*22,y+17,1,111,theme.light)
+        }
+    }
+    for i in 0..10 {
+        let dx = x+121+(i.to_i32()*37)%118
+        let dy = y+124-((t*15.0+i.to_f64()*23.0)%96.0).to_i32()
+        if ward == 2 { oval(r,dx,dy,2,2,SEAFOAM) }
+        if ward == 3 { glint(r,dx,dy,2,WHITE) }
+        if ward == 4 { rect(r,dx,dy,5,5,if i%2==0 { MINT } else { GOLD }) }
+        if ward == 6 { box(r,dx,dy,5,2,PAPER) }
+        if ward == 7 { glint(r,dx,dy,3,LEMON) }
+    }
+}
+
+fn installed(a: Session, options: [u64;3], tick: u64) -> u64 {
+    let count = 0u64
+    for i in 0..3 {
+        let id = options[i]
+        if id==STATIONS || a.lab.owned[id]==0 { continue }
+        if a.buy_id==id && a.buy_age<5.0 { return id }
+        count += 1
+    }
+    if count==0 { return STATIONS }
+    let show = tick%count
+    for i in 0..3 {
+        let id = options[i]
+        if id==STATIONS || a.lab.owned[id]==0 { continue }
+        if show==0 { return id }
+        show -= 1
+    }
+    STATIONS
+}
+
+fn arrivals(r: Canvas, a: Session, x: i32, y: i32, t: f64) {
+    let inventory = a.lab.owned
+    let spin = rounded(2.0*(t*5.0).sin())
+    let cycle = (t/7.0).to_u64()
+    let needle = installed(a,[26,25,0],cycle)
+    if needle<STATIONS {
+        let edge = (t*18.0%21.0).to_i32()
+        put(r,a.art.gear[needle],x+79,y+69+spin,23,23)
+        rect(r,x+if needle==26 { 97 } else { 80 },y+89+edge,3,4,RED)
+    }
+    if inventory[1] > 0 && !a.portrait {
+        let count = minimum(3,1+inventory[1]/10)
+        for i in 0..count {
+            let left = x+5+18*i.to_i32()+rounded(4.0*(t+i.to_f64()).sin())
+            let rise = rounded(3.0*(t*4.0+2.0*i.to_f64()).sin().abs())
+            oval(r,left+13,y+173,11,2,SHADE)
+            put(r,a.art.gear[1],left,y+148-rise,24,24+rise)
+        }
+    }
+    let staff = installed(a,[21,2,STATIONS],(t/11.0).to_u64())
+    if staff<STATIONS || inventory[16]>0 {
+        let left = x+311+rounded(7.0*(t*1.6).sin())
+        oval(r,left+19,y+171,17,3,SHADE)
+        if staff<STATIONS { put(r,a.art.gear[staff],left,y+135+spin,38,36-spin) }
+        if inventory[16]>0 { put(r,a.art.gear[16],left+if staff<STATIONS { -4 } else { 9 },y+153+spin,18,18) }
+    }
+    let machine = installed(a,[24,3,STATIONS],(t/8.0).to_u64())
+    if machine<STATIONS {
+        put(r,a.art.gear[machine],x+250,y+134,32,32)
+        if machine==3 { box(r,x+258+rounded(t*37.0%13.0),y+144,2,3,MINT) }
+    }
+    let worktop = installed(a,[19,4,if a.portrait { 1 } else { STATIONS }],cycle)
+    if worktop<STATIONS {
+        put(r,a.art.gear[worktop],x+52,y+132,27,27)
+    }
+    if inventory[5] > 0 {
+        let dx = x+102+rounded(87.0*(t*1.38).sin())
+        put(r,a.art.gear[5],dx,y+9+spin,24,24)
+    }
+    let wall = installed(a,[18,6,STATIONS],(t/10.0).to_u64())
+    if wall<STATIONS { put(r,a.art.gear[wall],x+330,y+64+spin,26,26) }
+    let rig = installed(a,[22,7,STATIONS],(t/12.0).to_u64())
+    if rig<STATIONS { put(r,a.art.gear[rig],x+60,y+86+spin,22,22) }
+    let vent = installed(a,[20,8,STATIONS],(t/9.0).to_u64())
+    if vent<STATIONS { put(r,a.art.gear[vent],x+279,y+154,26,26) }
+    let core = installed(a,[28,9,STATIONS],cycle)
+    if core<STATIONS { put(r,a.art.gear[core],x+119,y+136+spin,22,22) }
+    let lap = (t/8.0).to_u64()
+    let cargo = installed(a,[17,23,10],lap)
+    if cargo<STATIONS {
+        let phase = (t%8.0)/8.0
+        let dx = x+56+rounded(248.0*phase)
+        let bounce = if cargo==17 { rounded((t*8.6).sin().abs()*6.0) } else { 0 }
+        let size = smaller(27,8+rounded(94.0*lo(phase,1.0-phase)))
+        oval(r,dx+12,y+183,13,2,SHADE)
+        put(r,a.art.gear[cargo],dx+12-size/2,y+184-size-bounce,size,size)
+    }
+    let orb = installed(a,[27,11,STATIONS],(t/9.0).to_u64())
+    if orb<STATIONS { put(r,a.art.gear[orb],x+220,y+26+spin,25,25) }
+    let device = installed(a,[29,12,STATIONS],cycle)
+    if device<STATIONS { put(r,a.art.gear[device],x+2,y+4,24,24) }
+    if inventory[13]>0 { put(r,a.art.gear[13],x+89,y+34+spin,25,25) }
+}
+
+fn effects(r: Canvas, a: Session, x: i32, y: i32) {
+    if a.prefs.motion {
+        for i in 0..64 {
+            let drop = a.particles[i]
+            let t = a.age-drop.born
+            if t > 0.8 { continue }
+            let px = x+rounded(drop.x+drop.dx*t)-14
+            let py = y+rounded(drop.y+drop.dy*t+155.0*t*t)-123
+            if py < y-2 || py >= y+184 || px < x+3 || px >= x+356 { continue }
+            if drop.kind == 1 {
+                glint(r,px,py,if t<0.42 { 3 } else { 1 },drop.color)
+            } else {
+                let w = if t < 0.35 { 5 } else { 3 }
+                rect(r,px,py,w,w,if drop.kind==2 { PINE } else { RUBY })
+                rect(r,px,py,w-1,w-1,drop.color)
+                pixel(r,px+1,py,WHITE)
+            }
+        }
+    }
+    for i in 0..12 {
+        let pose = a.pops[(a.pop_cursor+i)%12]
+        let t = a.age - pose.born
+        if t > 0.69 { continue }
+        let offset = if a.prefs.motion { rounded(t*81.0) } else { 0 }
+        let note = amount(b"+",pose.value,b"")
+        let style = if pose.special { BIG } else { TITLE }
+        let w = width(r,note.bytes,style)+11
+        let h = SIZES[font_id(r,style)]*3/8+8
+        let left = x+180+pose.x
+        let up = y+61-offset
+        soft(r,left-w/2,up,w,h,INK)
+        middle(r,left,up+4,note.bytes,if pose.special { GOLD } else { WHITE },style)
+    }
+}
+
+fn draw_globert(r: Canvas, mut a: Session, x: i32, y: i32, t: f64) {
+    let lab = a.lab
+    let hot = zone(mut a,BONK,x+104,y+8,152,152,b"Bonk Globert")
+    let rush = lab.rush > 0.0
+    let bob = rounded(3.0*(t*3.1).sin())
+    let press = if a.hit_age < 0.55 && a.prefs.motion {
+        ui.motion.sample(ui.motion.Spring { duration: 0.23, bounce: 0.54 },1.0,0.0,0.0,a.hit_age).x
+    } else { 0.0 }
+    let bump = if hot && a.prefs.motion { 4 } else { 0 }
+    let w = 108 + rounded(24.0*press)+bump
+    let h = 118 - rounded(26.0*press)+bump
+    let left = x+180-w/2
+    let top = y+139-h+bob
+    if a.experiments.active<=0.0 { oval(r,x+180,y+148,32+bob,4,0x83cecc) }
+    let mood: u64 = if a.hit_age < 0.11 { 2 } else if rush { 3 } else if t%4.5 > 4.3 { 1 } else { 0 }
+    if rush {
+        for k in 0..10 {
+            let px = x+119+(k.to_i32()*23)%116
+            let py = y+136-rounded((t*55.0+k.to_f64()*17.0)%124.0)
+            glint(r,px,py,4,AMBER)
+            glint(r,px,py,3,LEMON)
+        }
+    }
+    if a.fountain.timer>0.0 {
+        mix_tint(r,mut a.art,a.fountain.drink)
+        if drinking(a,7) {
+            for j in 0..2 {
+                let tx = x+105+j.to_i32()*119
+                let ty = y+84+rounded((t*4.4+j.to_f64()*2.9).sin()*7.0)
+                put(r,a.art.fizzy[mood],tx,ty,33,35)
+            }
+        }
+        if drinking(a,8) && a.circus.left<=0.0 {
+            for j in 0..6 {
+                put(r,a.art.gear[1],x+6+j.to_i32()*62,y+141+rounded((j.to_f64()*2.0+t*6.4).sin()*7.0),29,29)
+            }
+        }
+        put(r,a.art.fizzy[mood],left,top,w,h)
+    } else { put(r,a.art.faces[mood],left,top,w,h) }
+    if a.circus.encore>0.0 && a.circus.mode==2 {
+        moustache(r,x+180,top+h*73/100,INK)
+    } else if drinking(a,2) {
+        hairpiece(r,x+180,top+13,1)
+    } else if lab.hat > 0 {
+        let extra = h*8/FACE_H
+        put(r,a.art.hats[lab.hat],left,top-extra,w,h+extra)
+    }
+    let px: [i32;4] = [110,239,118,246]
+    let py: [i32;4] = [73,53,124,108]
+    for i in 0..4 {
+        let d = 3+rounded(2.0*(t*3.5+i.to_f64()*2.2).sin())
+        glint(r,x+px[i],y+py[i],d+1,if rush { AMBER } else { WHITE })
+        glint(r,x+px[i],y+py[i],d,if rush { GOLD } else { LEMON })
+    }
+    if lab.taps == 0 { put(r,a.art.icons[HAND],x+208+bob,y+109+bob,32,32) }
+    if lab.visitor > 0.0 {
+        let glow = zone(mut a,VISIT,x+248,y+54,52,54,b"Catch golden platelet")
+        oval(r,x+273,y+80+bob,if glow { 26 } else { 22 },22,LEMON)
+        put(r,a.art.icons[GOLDIE],x+253,y+60+bob,40,40)
+        glint(r,x+251,y+68+bob,4,WHITE)
+        glint(r,x+293,y+87+bob,4,LEMON)
+        counter(r,x+254,y+104,38,5,lab.visitor/12.0,INK,GOLD,LEMON)
+    }
+}
+
+fn rush_bar(r: Canvas, mut a: Session, x: i32, y: i32) {
+    let rush = a.lab.rush > 0.0
+    let hot = zone(mut a,RUSH_HELP,x,y,360,34,b"Blood Rush details")
+    box(r,x,y,360,36,if rush { WINE } else if hot { 0x424e7a } else { NAVY })
+    box(r,x,y,360,1,INK)
+    let beat = 20+if rush { rounded((time(a)*12.0).sin()*2.0) } else { 0 }
+    put(r,a.art.icons[HEART],x+19-beat/2,y+17-beat/2,beat,beat)
+    text(r,x+33,y+11,b"Blood Rush",WHITE,TITLE)
+    let fraction = if rush { lo(1.0,a.lab.rush/a.p.rush_length) } else { a.lab.charge.to_f64()/a.p.target.to_f64() }
+    let left = if a.portrait { 126 } else { 109 }
+    counter(r,x+left,y+10,284-left,14,fraction,NIGHT,if rush { GOLD } else { RED },if rush { LEMON } else { PINK })
+    for k in 1..15 { box(r,x+left+(284-left)*k.to_i32()/15,y+10,1,14,NIGHT) }
+    let value = if rush { tag(b"x",a.p.rush_factor.to_u64(),b"  ") } else { ratio(minimum(a.lab.charge,a.p.target),a.p.target) }
+    if rush { digits(mut value,a.lab.rush.ceil().to_u64()); add(mut value,b"s") }
+    if a.lab.ward == 5 && !rush { value = joined(b"Gold",b" only") }
+    fit(r,x+321,y+12,68,value.bytes,if rush { GOLD } else { WHITE },BOLD,true)
+}
+
+fn lab_scene(r: Canvas, mut a: Session) {
+    let x = center_x(a) - 180
+    let top = sheet_y(a)
+    let y = top + 65
+    let t = time(a)
+    panel(r,x-4,top,368,293)
+    display_counter(r,a,x,top+4)
+    active_drink(r,mut a,x,top+4)
+    voice_notification(r,mut a,x,top+4)
+    put(r,a.art.room,x,y,360,188)
+    scenery(r,x,y,t,a.lab)
+    let rush = a.lab.rush > 0.0
+    let warp = a.experiments.active>0.0
+    let flash = if rush { GOLD } else { MINT }
+    pulse(r,x+16,y+53,flash)
+    if !warp && a.circus.left<=0.0 {
+        let _ = zone(mut a,HEARTBEAT,x+7,y+28,68,51,b"Check the heart monitor")
+        let _ = zone(mut a,GOLD_SWITCH,x+295,y+87,28,28,b"Inspect valve")
+    }
+    box(r,x+307,y+90+rounded(t*6.0%7.0),3,2,RED)
+    for i in 0..5 {
+        if (t*6.0).to_u64()%5 == i || rush { box(r,x+159+i.to_i32()*10,y+172,4,3,flash) }
+    }
+    if a.box.flair<THREADS { postmark(r,a,a.box.flair,x+55,y+12,23) }
+    if warp { horizon_view(r,a,x,y) }
+    else {
+        arrivals(r,a,x,y,t)
+        if a.circus.left<=0.0 && a.circus.encore<=0.0 {
+            little_box(r,mut a,x,y)
+            fissure(r,mut a,x,y)
+        }
+        active_pal(r,mut a,x,y)
+        audience(r,mut a,x,y)
+    }
+    draw_globert(r,mut a,x,y,t)
+    if warp { draw_agents(r,a,x,y) }
+    effects(r,a,x,y)
+    if !warp && (a.circus.mode!=0 || a.circus.left<=0.0) { pinned(r,mut a,x,y) }
+    rush_bar(r,mut a,x,y+188)
+    if !warp && a.portrait && !(a.circus.mode==0 && (a.circus.left>0.0 || a.circus.encore>0.0)) {
+        let doctor_y = y+if a.circus.left>0.0 || a.circus.encore>0.0 { 4 } else { 133 }
+        let _ = zone(mut a,TALK,x+5,doctor_y-1,49,53,b"Talk to Dr. Clot")
+        soft(r,x+6,doctor_y,47,51,INK)
+        rect(r,x+8,doctor_y+2,43,47,ICE)
+        put(r,a.art.doctor,x+9,doctor_y+2,41,46)
+        if a.unread_line && a.age-a.speech<7.0 && !a.prefs.quiet && a.screen==.Floor {
+            let up = doctor_y-4+rounded((t*4.2).sin()*1.5)
+            soft(r,x+37,up,23,15,INK)
+            rect(r,x+39,up+2,19,11,LEMON)
+            box(r,x+42,up+13,5,4,INK)
+            box(r,x+43,up+12,3,3,LEMON)
+            for i in 0..3 {
+                box(r,x+43+i.to_i32()*5,up+6+rounded((t*6.0-i.to_f64()*0.9).sin()),2,3,INK)
+            }
+        }
+    }
+}

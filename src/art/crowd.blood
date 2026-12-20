@@ -1,0 +1,131 @@
+namespace bonk
+
+fn hairpiece(r: Canvas, x: i32, y: i32, hue: u64) {
+    let light = [0xffba57u32,0xc78255,0xeb6950,0x9664d3]
+    let color = [0xe88039u32,0x91503e,0xbe353a,0x693f8b]
+    let shade = [0xa6433eu32,0x542a34,0x742947,0x403258]
+    for layer in 0..2 {
+        let rim = if layer==0 { 2 } else { 0 }
+        let fill = if layer==0 { INK } else { shade[hue%4] }
+        oval(r,x-11,y+3,6+rim,8+rim,fill)
+        oval(r,x+10,y+3,6+rim,9+rim,fill)
+        oval(r,x+1,y-1,13+rim,7+rim,fill)
+        oval(r,x-6,y-5,10+rim,6+rim,fill)
+        oval(r,x-13,y-8,5+rim,5+rim,fill)
+    }
+    let top = color[hue%4]
+    oval(r,x+8,y,7,5,top)
+    oval(r,x-10,y+1,7,6,top)
+    oval(r,x+1,y-3,10,5,top)
+    oval(r,x-7,y-7,10,5,top)
+    let shine = light[hue%4]
+    rect(r,x-13,y-10,9,3,shine)
+    rect(r,x-5,y-8,6,3,shine)
+    rect(r,x+6,y-5,5,2,shine)
+    rect(r,x+10,y-3,3,4,shine)
+    box(r,x-14,y,4,2,shine)
+    box(r,x-13,y-10,4,2,LEMON)
+}
+
+fn moustache(r: Canvas, x: i32, y: i32, fill: u32) {
+    for k in 0..2 {
+        let d = if k==0 { -1 } else { 1 }
+        oval(r,x+4*d,y,5,3,fill)
+        oval(r,x+8*d,y+1,4,2,fill)
+        rect(r,x+11*d-1,y-2,3,4,fill)
+    }
+}
+
+fn vial(r: Canvas, x: i32, y: i32, k: u64, on: bool, t: f64) {
+    let glow = ROSTER[k]
+    let hop = if on { rounded(4.0*(t*12.0).sin().abs()) } else { 0 }
+    let top = y-hop
+    oval(r,x,y+17,12,2,SHADE)
+    soft(r,x-11,top-5,23,22+hop,INK)
+    rect(r,x-7,top-14,15,12,INK)
+    rect(r,x-9,top-16,19,6,INK)
+    box(r,x-7,top-14,15,2,ICE)
+    box(r,x-5,top-10,11,11,WHITE)
+    rect(r,x-9,top-3,19,18+hop,WHITE)
+    rect(r,x-8,top,17,14+hop,glow)
+    box(r,x-7,top,14,1,ICE)
+    box(r,x-4,top-9,2,5,STEEL)
+    box(r,x-7,top-2,3,3,WHITE)
+    for side in 0..2 {
+        let u = x+if side==0 { -5 } else { 4 }
+        if on { box(r,u-1,top+4,4,1,INK); box(r,u,top+3,2,1,INK) }
+        else { box(r,u,top+3,2,4,INK) }
+    }
+    if on { oval(r,x,top+10,3,3+hop/2,INK); rect(r,x-1,top+11,4,2,PINK) }
+    else { box(r,x-1,top+9,3,1,INK) }
+    if k==7 { box(r,x-7,top+3,15,2,INK) }
+}
+
+fn fancy_leech(r: Canvas, a: Session, x: i32, y: i32, k: u64, star: bool, t: f64) {
+    let height = 41+rounded(2.0*(3.0*t+2.0*k.to_f64()).sin())
+    oval(r,x,y+18,17,3,SHADE)
+    put(r,a.art.gear[1],x-20,y+19-height,40,height)
+    if star {
+        let lip = y+14-height/2
+        moustache(r,x-3,lip+1,NIGHT)
+        moustache(r,x-3,lip,AMBER)
+        box(r,x-10,lip-1,5,2,GOLD)
+        box(r,x,lip-1,5,2,GOLD)
+    } else if k%3==0 {
+        rect(r,x-10,y-26,15,10,INK)
+        rect(r,x-14,y-19,23,4,INK)
+        box(r,x-8,y-21,11,2,RED)
+    } else if k%3==1 {
+        rect(r,x-18,y-15,28,5,NAVY)
+        box(r,x-16,y-14,24,2,ICE)
+    } else {
+        rect(r,x-12,y+7,17,5,RED)
+        box(r,x-5,y+7,3,4,GOLD)
+    }
+}
+
+fn audience(r: Canvas, mut a: Session, x: i32, y: i32) {
+    let cast = a.circus
+    if cast.left<=0.0 && cast.encore<=0.0 { return }
+    if cast.mode==0 { flood(r,mut a,x,y); return }
+    let off = cast.left<=0.0
+    let t = time(a)
+    let exit = if off { hi(0.0,1.0-cast.encore/0.55) } else { hi(0.0,(cast.left-9.60)/0.40) }
+    let travel = if a.prefs.motion { rounded(115.0*exit*exit) } else { 0 }
+    let dx: [i32;6] = [23,83,56,268,337,305]
+    let dy: [i32;6] = [96,93,136,127,100,149]
+    let ax: [i32;11] = [19,50,82,20,51,83,309,340,277,309,340]
+    let ay: [i32;11] = [84,83,84,132,132,132,84,84,132,132,132]
+    let count = if cast.mode==1 { 11u64 } else { 6u64 }
+    for k in 0..count {
+        let left = if cast.mode==1 { ax[k] } else { dx[k] }
+        let top = if cast.mode==1 { ay[k] } else { dy[k] }
+        let xx = x+left+if left<160 { -travel } else { travel }
+        if xx<x+18 || xx>x+342 { continue }
+        let step = (t*5.0+k.to_f64()*1.7).sin()
+        let jump = if off { 6.0 } else { 2.0 }
+        let yy = y+top+rounded(jump*step)
+        let hit = k==cast.star
+        let box = if cast.mode==1 { 31 } else { 39 }
+        let action = if cast.mode==1 { if hit { b"Cue star singer" } else { b"Sing a note" } }
+            else { if hit { b"Hire Keith" } else { b"Interview leech" } }
+        let hot = if off { false } else { zone(mut a,MATINEE+k.to_i32(),x+left-box/2,y+top-if cast.mode==1 { 36 } else { 28 },box,if cast.mode==1 { 55 } else { 52 },action) }
+        if hot || (cast.mode==1 && hit && !off) { oval(r,xx,yy,box/2+1,22,LEMON) }
+        if cast.mode==1 {
+            vial(r,xx,yy,k,hit || off || hot,t)
+            if hit && !off {
+                put(r,a.art.icons[STAR],xx-11,yy-36,22,22)
+                glint(r,xx-12,yy-21,3,WHITE)
+            }
+        } else { fancy_leech(r,a,xx,yy,k,hit,t) }
+    }
+    if cast.left>0.0 {
+        let w = 76
+        let left = x+272
+        let name = if cast.mode==1 { tag(b"Star ",cast.moves,b"/3") } else { joined(b"Find Keith",b"") }
+        soft(r,left,y+4,w,26,NAVY)
+        middle(r,left+w/2,y+9,name.bytes,WHITE,LABEL)
+        counter(r,left+4,y+21,w-8,5,cast.left/10.0,NIGHT,AMBER,GOLD)
+
+    }
+}

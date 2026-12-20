@@ -1,0 +1,121 @@
+namespace bonk
+
+struct OriginalLab {
+    drops: f64 = 0.0
+    run: f64 = 0.0
+    lifetime: f64 = 0.0
+    peak: f64 = 0.0
+    offline: f64 = 0.0
+    playtime: f64 = 0.0
+    taps: u64 = 0
+    supers: u64 = 0
+    charge: u64 = 0
+    rush: f64 = 0.0
+    rushes: u64 = 0
+    visitor: f64 = 0.0
+    next_visit: f64 = 23.0
+    visits: u64 = 0
+    bonus: u64 = 0
+    rng: u32 = 8950241
+    owned: [u64; 15] = [0u64; 15]
+    delivered: [u64; 15] = [0u64; 15]
+    studied: [bool; 50] = [false; 50]
+    studies: u64 = 0
+    badges: [bool; 60] = [false; 60]
+    order: u64 = 0
+    games: [u64; 3] = [0u64; 3]
+    best: [u64; 3] = [0u64; 3]
+    rest: [f64; 3] = [0.0; 3]
+    papers: u64 = 0
+    citations: u64 = 0
+    unspent: u64 = 0
+    grants: [u64; 6] = [0u64; 6]
+    hat: u64 = 0
+    replies: [u64; 10] = [0u64; 10]
+    chats: u64 = 0
+    secrets: u64 = 0
+    ward: u64 = 0
+    cleared: [bool; 8] = [false; 8]
+    shift_gold: u64 = 0
+    shift_rushes: u64 = 0
+    shift_games: [bool; 3] = [false; 3]
+    event_id: u32 = 0
+    event_tier: u32 = 0
+    drives: u64 = 0
+    medals: u64 = 0
+    streak: u64 = 0
+    last_day: u64 = 0
+}
+
+struct OriginalRecord {
+    magic: u32 = MAGIC
+    version: u32 = SAVE_VERSION
+    time: f64 = 0.0
+    lab: OriginalLab = OriginalLab {}
+    prefs: Preferences = Preferences {}
+    box: Mailbox = Mailbox {}
+    circus: Carnival = Carnival {}
+    dish: Dish = Dish {}
+    trip: Journey = Journey {}
+    fountain: Fountain = Fountain {}
+    tape: Tape = Tape {}
+}
+
+fn migrate(file: Record, old: OriginalRecord) -> Record {
+    if file.version>=4 { return file }
+    let source = old.lab
+    let l = Lab {
+        drops:source.drops,
+        run:source.run,
+        lifetime:source.lifetime,
+        peak:source.peak,
+        offline:source.offline,
+        playtime:source.playtime,
+        taps:source.taps,
+        supers:source.supers,
+        charge:source.charge,
+        rush:source.rush,
+        rushes:source.rushes,
+        visitor:source.visitor,
+        next_visit:source.next_visit,
+        visits:source.visits,
+        bonus:source.bonus,
+        rng:source.rng,
+        studies:source.studies,
+        order:source.order,
+        games:source.games,
+        best:source.best,
+        rest:source.rest,
+        papers:source.papers,
+        citations:source.citations,
+        unspent:source.unspent,
+        grants:source.grants,
+        hat:source.hat,
+        replies:source.replies,
+        chats:source.chats,
+        secrets:source.secrets,
+        ward:source.ward,
+        cleared:source.cleared,
+        shift_gold:source.shift_gold,
+        shift_rushes:source.shift_rushes,
+        shift_games:source.shift_games,
+        event_id:source.event_id,
+        event_tier:source.event_tier,
+        drives:source.drives,
+        medals:source.medals,
+        streak:source.streak,
+        last_day:source.last_day,
+    }
+    for k in 0..15 {
+        l.owned[k] = source.owned[k]
+        l.delivered[k] = source.delivered[k]
+        l.studied[GLOBALS+k] = source.studied[20+k]
+        l.studied[GLOBALS+STATIONS+k] = source.studied[35+k]
+    }
+    for k in 0..20 { l.studied[k] = source.studied[k] }
+    for k in 0..60 { l.badges[k] = source.badges[k] }
+    Record {
+        magic:old.magic, version:old.version, time:old.time, lab:l, prefs:old.prefs,
+        box:old.box, circus:old.circus, dish:old.dish, trip:old.trip, fountain:old.fountain, tape:old.tape
+    }
+}

@@ -1,0 +1,153 @@
+namespace bonk
+
+fn bars(r: Canvas, x: i32, y: i32, n: i32, t: f64, scale: i32, color: u32) {
+    for k in 0..n {
+        let v = (t*9.3+k.to_f64()*0.92).sin()*(t*2.7+k.to_f64()*0.64).sin()
+        let reach = 1+rounded(v.abs()*scale.to_f64())
+        box(r,x+k.to_i32()*4,y-reach,2,reach*2+1,color)
+    }
+}
+
+fn voice_notification(r: Canvas, mut a: Session, x: i32, y: i32) {
+    if a.screen!=.Floor || a.lab.taps<8 || unseen(a)==REELS { return }
+    let hot = zone(mut a,PLAY_NEW,x+296,y+2,62,47,b"Play new voice note from dax")
+    soft(r,x+298,y+4,56,39,if hot { MINT } else { NIGHT })
+    let ink = if hot { NIGHT } else { MINT }
+    bars(r,x+306,y+16,11,time(a)*0.55,7,ink)
+    middle(r,x+326,y+26,b"dax",if hot { NIGHT } else { WHITE },BOLD)
+    rect(r,x+345,y+3,10,10,RED)
+    box(r,x+348,y+6,3,3,WHITE)
+}
+
+fn tape_library(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32) {
+    let n = 0u64
+    for i in 0..REELS {
+        if a.dubs.endings[i]%2==1 { n += 1 }
+        if a.dubs.endings[i]>=2 { n += 1 }
+    }
+    let total = ratio(n,2*REELS)
+    add(mut total,b" cuts")
+    text(r,x+12,y+7,b"dax's voice notes",PINE,BOLD)
+    right(r,x+w-12,y+7,total.bytes,INK,BOLD)
+    let top = if a.portrait { 28 } else { 23 }
+    let size = (h-top-if a.portrait { 38 } else { 33 })/5
+    for j in 0..5 {
+        let i = a.page2*5+j
+        if i>=REELS { break }
+        let episode = EPISODES[i]
+        let right = x+w-16
+        let up = y+top+j.to_i32()*size
+        let open = available(a.lab,i)
+        let seen = a.dubs.endings[i]
+        let hot = if open { zone(mut a,PLAY_NOTE+i.to_i32(),x+8,up,w-16,size-3,episode.subject) } else { false }
+        let color = if hot { WHITE } else if !open { FROST } else if seen==0 { SEAFOAM } else { WHITE }
+        capsule(r,x+8,up,w-16,size-3,color,WHITE,if hot { JADE } else { STEEL })
+        let side = size-14
+        let xx = x+side+24
+        put(r,a.art.gear[episode.object],x+13,up+5,side,side)
+        fit(r,xx,up+7,right-xx-44,episode.subject,if open { INK } else { MID },TITLE,false)
+        if open {
+            let time = tag(b"",episode.cut[3]/24000+3,b"s")
+            bars(r,xx,up+size-17,12,if hot { a.age } else { 0.0 },5,JADE)
+            text(r,xx+54,up+size-21,time.bytes,PINE,LABEL)
+            right(r,right-21,up+size-21,if seen==0 { b"New" } else if seen==3 { b"2 / 2" } else { b"1 / 2" },if seen==0 { RUBY } else { PINE },LABEL)
+            arrow(r,right-4,up+size/2-3,1,6,PINE)
+        } else {
+            let label = amount(b"",episode.cost,b" total drops")
+            fit(r,xx,up+size-21,right-xx-6,label.bytes,MID,BOLD,false)
+        }
+    }
+    pager(r,mut a,x+10,y+h-if a.portrait { 36 } else { 30 },w-20,a.page2,(REELS+4)/5,true)
+}
+
+fn tape_player(r: Canvas, mut a: Session, x: i32, y: i32, w: i32) {
+    let b = a.booth
+    let episode = EPISODES[b.episode]
+    let mobile = a.portrait
+    let card = if mobile { 46 } else { 42 }
+    soft(r,x,y,card,card,INK)
+    rect(r,x+2,y+2,card-4,card-4,LEMON)
+    put(r,a.art.dax,x+3,y+3,card-6,card-6)
+    let tx = x+card+8
+    let width = w-card-8
+    text(r,tx,y+1,b"dax",PINE,TITLE)
+    right(r,x+w-3,y+3,b"#voice-crimes",MID,LABEL)
+    let _ = paragraph(r,tx,y+if mobile { 20 } else { 17 },width,episode.pitch,INK,BODY)
+    let sy = y+if mobile { 59 } else { 51 }
+    let stage = if mobile { 81 } else { 94 }
+    let t = if b.on_air { time(a) } else { 0.0 }
+    let k = b.line
+    let scene = episode.speaker[k]
+    let labels = [b"kit.wav",b"Kit",b"dax.wav",b"June",b"Keith",b"Globert",b"Narrator",b"kit_LOUD.wav"]
+    let ink = if scene==0 || scene==7 { LILAC } else if scene==2 { GOLD } else { MINT }
+    let bg = if scene==0 || scene==7 { 0x332455u32 } else if scene==2 { 0x402240u32 } else { 0x163746u32 }
+    soft(r,x,sy,w,stage,INK)
+    rect(r,x+2,sy+2,w-4,stage-4,bg)
+    text(r,x+10,sy+8,labels[scene],ink,BOLD)
+    right(r,x+w-10,sy+8,if b.failed { b"Captions" } else if scene==0 || scene==7 || scene==2 { b"ElevenLabs" } else { b"Voice chat" },WHITE,LABEL)
+    let cx = x+w/2
+    let cy = sy+stage/2+4
+    let columns = (w/2-42)/4
+    bars(r,x+13,cy,columns,t,if mobile { 11 } else { 16 },ink)
+    bars(r,cx+31,cy,columns,t+1.23,if mobile { 11 } else { 16 },ink)
+    recording_art(r,a,cx,cy,if mobile { 38 } else { 48 })
+    let seek = (b.playhead-episode.cut[k]).to_f64()/(episode.cut[k+1]-episode.cut[k]).to_f64()
+    let step = (w-22)/4
+    for j in 0..4 {
+        let fraction = if j<minimum(3,k) { 1.0 } else if j==minimum(3,k) { seek } else { 0.0 }
+        counter(r,x+9+j.to_i32()*step,sy+stage-11,step-2,6,fraction,NIGHT,ink,WHITE)
+    }
+    let subtitle = sy+stage+5
+    let _ = paragraph(r,x+3,subtitle+1,w-6,episode.lines[k],INK,if mobile { BODY } else { TITLE })
+}
+
+fn edit_buttons(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32) {
+    let b = a.booth
+    let e = EPISODES[b.episode]
+    let flags = a.dubs.endings[b.episode]
+    let mobile = a.portrait
+    let gap = if mobile { 6 } else { 4 }
+    let block = if mobile { 39 } else { 32 }
+    let ready = ready_for_edit(b)
+    let third = (w-2*gap-block-gap)/3
+    let play = if ready { b"Replay" } else if b.on_air { b"Pause" } else { b"Play" }
+    button(r,mut a,PREVIOUS_CLIP,x,y,third,block,if b.line==0 { b"Restart" } else { b"Back" },FROST)
+    button(r,mut a,LISTEN,x+third+gap,y,third,block,play,if ready { FROST } else { MINT })
+    if ready && b.line>=3 {
+        button(r,mut a,ANOTHER,x+2*(third+gap),y,third,block,if unseen(a)<REELS { b"Next" } else { b"All clips" },MINT)
+    } else {
+        button(r,mut a,if ready { CHANNEL } else { NEXT_CLIP },x+2*(third+gap),y,third,block,if ready { b"All clips" } else { b"Skip" },FROST)
+    }
+    square(r,mut a,VOICE_VOLUME,if a.prefs.sound { SOUND } else { MUTE },x+w-block,y,block,b"Toggle sound",false)
+    let top = y+block+gap
+    let height = h-block-gap
+    let half = (w-gap)/2
+    for i in 0..2 {
+        let left = x+i.to_i32()*(half+gap)
+        let used = if i==0 { flags%2==1 } else { flags>=2 }
+        let hot = if ready { zone(mut a,CUT_TO+i.to_i32(),left,top,half,height,e.endings[i]) } else { false }
+        let tint = if !ready { FROST } else if hot { LEMON } else if used { SEAFOAM } else { GOLD }
+        capsule(r,left,top,half,height,tint,WHITE,if !ready { STEEL } else if used { JADE } else { AMBER })
+        let color = if ready { INK } else { MID }
+        fit(r,left+half/2,top+7,half-10,e.endings[i],color,BOLD,true)
+        let status = if used { b"Recorded" } else if i==0 { b"Bonks +3%" } else { b"Gear +3%" }
+        middle(r,left+half/2,top+height-18,status,if used { PINE } else { color },LABEL)
+    }
+}
+
+fn voice_screen(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32, head: i32) {
+    let list = a.sheet==LIBRARY
+    card(r,x,y,w,h,FOG,WHITE,DUSK)
+    rect(r,x+2,y+2,w-4,head-2,NAVY)
+    let back = zone(mut a,BACKSTAGE,x+2,y+3,head-1,head-5,if list { b"Back to inbox" } else { b"All voice notes" })
+    arrow(r,x+14,y+head/2-1,-1,7,if back { GOLD } else { WHITE })
+    let count = ratio(a.booth.episode+1,REELS)
+    let name = if list { b"#voice-crimes" } else { EPISODES[a.booth.episode].subject }
+    fit(r,x+head,y+head/2-6,w-head*2-54,name,WHITE,TITLE,false)
+    if !list { right(r,x+w-head-9,y+head/2-5,count.bytes,MINT,LABEL) }
+    square(r,mut a,CLOSE,ESC,x+w-head+1,y+5,head-10,b"Close voice notes",false)
+    if list { tape_library(r,mut a,x,y+head,w,h-head); return }
+    tape_player(r,mut a,x+10,y+head+8,w-20)
+    let controls = if a.portrait { 95 } else { 90 }
+    edit_buttons(r,mut a,x+10,y+h-controls-9,w-20,controls)
+}

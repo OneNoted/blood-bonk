@@ -1,0 +1,36 @@
+namespace examples
+
+@export("scenario")
+fn scenario(mut file: bonk.Record, index: u32) -> bool {
+    let lab = bonk.Lab { taps: 6100, order: 29, papers: 8, citations: 61, unspent: 16, ward: index.to_u64()%8, visits: 20 }
+    let many = index>=8
+    let size = if many { bonk.STATIONS } else { 12u64 }
+    for k in 0..size {
+        let i = bonk.AISLE[k]
+        lab.owned[i] = (size-k)*4
+        lab.delivered[i] = lab.owned[i]
+    }
+    for i in 0..bonk.STUDIES {
+        let gear = i>=bonk.GLOBALS
+        if index>=16 || (i<8 || (gear && lab.owned[(i-bonk.GLOBALS)%bonk.STATIONS]>=5 && i<bonk.GLOBALS+bonk.STATIONS)) {
+            lab.studied[i] = true
+            lab.studies += 1
+        }
+    }
+    bonk.earn(mut lab,if many { 3.78e27 } else { 9.83e9 })
+    let pets = bonk.Dish { chosen:31,pods:20.0 }
+    pets.found[30] = true
+    let record = bonk.Record { lab, time:987654.0, dish:pets }
+    if index>=16 {
+        record.lab.hat = 5
+        record.experiments.slides = [true;bonk.SPECIES]
+        record.experiments.tests = bonk.SPECIES
+        record.fountain.found = [true;bonk.RECIPES]
+        record.dish.found = [true;bonk.CREATURES]
+        record.lab.rush = 10.0
+        record.fountain.timer = 12.0
+        record.fountain.drink = 7
+    }
+    file = record
+    bonk.valid(file)
+}

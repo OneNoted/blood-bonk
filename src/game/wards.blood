@@ -1,0 +1,89 @@
+namespace bonk
+
+const PAPER_GOAL: f64 = 1.0e9
+const WARDS: u64 = 8
+
+struct Ward {
+    title: [u8]
+    rule: [u8]
+    task: [u8]
+    report: [u8]
+    goal: f64
+    light: u32
+    dark: u32
+}
+
+const RESIDENCY: [Ward; WARDS] = [
+    Ward {
+        title: b"SF garage", task: b"Earn 1B this shift", goal: PAPER_GOAL
+        rule: b"One garage, one blood drop, nine pitch decks. Standard lab rules."
+        report: b"The paper's been accepted! The journal is asking whether Globert is an author or a figure."
+        light: 0xbfe9ee, dark: 0x7dc7d7
+    },
+    Ward {
+        title: b"996 shift", task: b"Catch 5 gold platelets", goal: 5.0
+        rule: b"Gear x2.5. Half-strength bonks. Twice as many gold platelets after dark."
+        report: b"We caught the tooth fairy trying to put the gold back in people's teeth."
+        light: 0x485c9a, dark: 0x222858
+    },
+    Ward {
+        title: b"Sand Hill Road", task: b"Hire 70 VC leeches", goal: 70.0
+        rule: b"Leeches produce 30 times more. All gear costs 25% extra. Keith sets the prices."
+        report: b"They all passed on the first round. Now the round is oversubscribed. We own 2% of our garage."
+        light: 0x85ecb9, dark: 0x297e83
+    },
+    Ward {
+        title: b"Cold plunge", task: b"Start 24 rushes", goal: 24.0
+        rule: b"Rushes run twice as hot for half as long. Keep the freezer shut."
+        report: b"We thawed the intern. She's demanding 832 years of back pay and a different seat."
+        light: 0xcbf9ff, dark: 0x6399df
+    },
+    Ward {
+        title: b"Eval lab", task: b"Perfect all 3 trials", goal: 3.0
+        rule: b"Trials pay x4 and recharge four times faster. Machines are on half pay."
+        report: b"Congratulations. You've won a plastic spider and 14,000 feet of perforated tickets."
+        light: 0xe7b3ff, dark: 0x8353ac
+    },
+    Ward {
+        title: b"Moonbase SF", task: b"Earn 100T this shift", goal: 1.0e14
+        rule: b"Gear x3 at 25% off. Only golden platelets can start a Rush. No jumping."
+        report: b"The orbit is stable. Please stop using the moon to stir your tea."
+        light: 0x595699, dark: 0x252651
+    },
+    Ward {
+        title: b"Kit's office", task: b"Earn 1T this shift", goal: 1.0e12
+        rule: b"Kit froze general research. Gear still has its own upgrades and produces twice as much."
+        report: b"Kit has accepted the fix but requested that we rewrite the office in Blood."
+        light: 0xffc19b, dark: 0xd16f79
+    },
+    Ward {
+        title: b"Post-AGI", task: b"Research all 80 projects", goal: 80.0
+        rule: b"Own 25 of any machine to double its output again. It knows what you did."
+        report: b"The specimen has classified us. Turns out we're all the same kind of idiot."
+        light: 0xffb3cf, dark: 0xb63e72
+    }
+]
+
+fn ward_progress(l: Lab) -> f64 {
+    match l.ward {
+        1 => l.shift_gold.to_f64(),
+        2 => l.owned[1].to_f64(),
+        3 => l.shift_rushes.to_f64(),
+        4 => count(l.shift_games).to_f64(),
+        7 => count(l.studied).to_f64(),
+        _ => l.run,
+    }
+}
+
+fn complete_ward(mut l: Lab) -> bool {
+    if l.cleared[l.ward] || ward_progress(l) < RESIDENCY[l.ward].goal { return false }
+    l.cleared[l.ward] = true
+    true
+}
+
+fn transfer(mut l: Lab, next: u64) -> u64 {
+    if next >= WARDS || next > l.papers+1 { return 0 }
+    let reward = publish(mut l)
+    if reward > 0 { l.ward = next }
+    reward
+}

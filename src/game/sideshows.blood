@@ -1,0 +1,98 @@
+namespace bonk
+
+const STUNTS: u64 = 3
+const MATINEE: i32 = 240
+
+struct Carnival {
+    appearances: u64 = 0
+    last: u64 = 0
+    mode: u64 = 0
+    beaten: [u64;STUNTS] = [0;STUNTS]
+    moves: u64 = 0
+    star: u64 = 0
+    left: f64 = 0.0
+    encore: f64 = 0.0
+    chosen: u64 = 0
+    breaks: u64 = 0
+    tickets: u64 = 0
+}
+
+fn show_length(k: u64) -> u64 { if k==2 { 1 } else { 3 } }
+
+fn start_show(mut a: Session) {
+    if a.circus.left>0.0 || a.circus.encore>0.0 || a.lab.rushes<a.circus.last { return }
+    let kind = a.circus.appearances % STUNTS
+    a.circus.appearances += 1
+    a.circus.mode = kind
+    a.circus.last = a.lab.rushes+if a.circus.appearances<3 { 1 } else { 3+random(mut a.lab.rng,3).to_u64() }
+    a.circus.moves = 0
+    a.circus.star = random(mut a.lab.rng,if kind==1 { 11 } else { 6 }).to_u64()
+    a.circus.left = 10.0
+    a.circus.encore = 0.0
+    a.save = true
+    if kind==0 {
+        a.split = a.age
+        a.noted = 0.0
+        speak(mut a,b"The cloning vat has a leak.")
+    } else if kind==1 {
+        speak(mut a,b"Flask FM is live from the centrifuge. The singers forgot the chorus. Tap three stars!")
+        alert(mut a,b"Flask FM    Tap 3 stars!")
+        sing(mut a,a.circus.star)
+    } else {
+        speak(mut a,b"Six leeches have turned up for one salary. Only Keith has a moustache on his staff ID.")
+        alert(mut a,b"Find Keith    Look for the moustache!")
+    }
+}
+
+fn advance_show(mut a: Session, dt: f64) {
+    if a.screen!=.Floor && a.screen!=.Inbox { return }
+    a.circus.left = hi(0.0,a.circus.left-dt)
+    a.circus.encore = hi(0.0,a.circus.encore-dt)
+}
+
+fn show_tap(mut a: Session, id: u64) {
+    if a.circus.left<=0.0 || id>=11 { return }
+    let mode = a.circus.mode
+    if mode==1 { sing(mut a,id) }
+    if mode==0 {
+        a.split = a.age
+        a.circus.breaks += 1
+        split_sound(mut a)
+    }
+    if mode!=0 && id!=a.circus.star {
+        if mode==2 {
+            tone_if_audible(mut a,136.0)
+            speak(mut a,b"Not Keith. That's his cousin. Notice the complete absence of a legally binding moustache.")
+        }
+        return
+    }
+    a.circus.moves += 1
+    if a.circus.moves<show_length(mode) {
+        if mode==1 { a.circus.star = (a.circus.star+1+random(mut a.lab.rng,10).to_u64())%11 }
+        a.circus.left = hi(4.0,a.circus.left)
+        return
+    }
+    a.circus.left = 0.0
+    a.circus.encore = 3.8
+    a.circus.beaten[mode] += 1
+    a.circus.tickets += 1
+    pod_bonus(mut a.dish,1.0)
+    let pay = hi(a.p.tap*8.0,a.p.rate*10.0)
+    if mode==0 {
+        speak(mut a,if a.circus.beaten[0]%2==1 { b"Every time you split one, both halves launch a new product." } else { b"We had to turn autoscaling off." })
+    } else if mode==1 {
+        speak(mut a,b"The flasks have been signed. The label says 'keep refrigerated'.")
+        a.lab.rush += 3.0
+    } else {
+        speak(mut a,b"You're hired, Keith. I see you've put yourself down as your own next of kin again.")
+        for i in 0..TRIALS { a.lab.rest[i] = hi(0.0,a.lab.rest[i]-40.0) }
+    }
+    earn(mut a.lab,pay)
+    let extra = if mode==1 { b"   Rush +3s" } else if mode==2 { b"   Rest -40s" } else { b"   +1 pod!" }
+    let prize = amount(b"+",pay,extra)
+    if mode!=0 { alert(mut a,prize.bytes) }
+    spray(mut a,192,163,GOLD,27,1)
+    pop(mut a,pay,true)
+    if mode!=1 { sound(mut a,8) }
+    a.save = true
+}

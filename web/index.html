@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#181b39">
+  <meta name="description" content="Run a suspiciously cheerful blood lab. Bonk Globert, hire a leech, and compete with real labs in five-minute blood drives.">
+  <title>Blood Bonk!</title>
+  <link rel="canonical" href="https://blood.notes.supply/">
+  <meta property="og:url" content="https://blood.notes.supply/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Blood Bonk!">
+  <meta property="og:description" content="Run a tiny SF blood lab. Hire a VC leech, bonk your way to the singularity and join a five-minute blood drive.">
+  <meta property="og:image" content="https://blood.notes.supply/cover.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Globert the blood drop beams at Dr. Clot, Keith and June in a pixel art lab overlooking the Golden Gate Bridge.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="./globert.png">
+  <link rel="preload" href="./nunito.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./screen.css">
+  <script type="module" src="./platform.js"></script>
+</head>
+<body>
+  <main aria-label="Blood Bonk!" hidden>
+    <canvas aria-hidden="true"></canvas>
+    <div id="actions" role="group" aria-label="Lab controls"></div>
+    <output id="reader" aria-live="polite"></output>
+  </main>
+  <section id="message" aria-live="polite">
+    <img alt="" src="./globert.png" width="72" height="72">
+    <p>Clocking in…</p>
+    <button hidden>Retry</button>
+    <noscript>Enable JavaScript to load the Blood WebAssembly module.</noscript>
+  </section>
+  <input id="upload" type="file" accept=".bonk" hidden>
+</body>
+</html>

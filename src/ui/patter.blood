@@ -1,0 +1,81 @@
+namespace bonk
+
+fn chatter(index: u64) -> [u8] {
+    match index%44 {
+        0 => b"Meet Globert, SF's first venture-backed blood drop. Bonk him. It's in the term sheet.",
+        1 => b"I've been here nine minutes. Three people have asked me what I'm building. A sandwich, currently.",
+        2 => b"Your blood type is B+. Your credit rating is pre-seed.",
+        3 => b"This isn't a lab coat. It's a very long Patagonia vest with sleeves.",
+        4 => b"Kit wrote the entire lab in Blood. We were horrified until he showed us the file extension.",
+        5 => b"The emergency exit is a pull request. Someone has to approve it from the other side.",
+        6 => b"Globert thinks we're in a video game. Sorry. He wants to know if you're having fun.",
+        7 => b"A little bird told me the red switch under the blood bag works. Little bird's a liar, probably.",
+        8 => b"Keith's gone vegan. Eats nothing but people who eat plants.",
+        9 => b"We offered the leech equity. He said he prefers liquid assets.",
+        10 => b"Right. That's ten conversations. I can put 'patient liaison' on my CV now.",
+        11 => b"We fine-tuned the model for bedside manner. It starts every diagnosis with 'great question'.",
+        12 => b"We put the waitlist on a waitlist. Keith says that's a two-sided marketplace.",
+        13 => b"The Bay Area has four seasons. Fog, fog, demo day, and one Tuesday when it gets hot.",
+        14 => b"Our AGI timeline is extremely short. It's the width of the slide.",
+        15 => b"Kit has made the language case sensitive. I said a nice thing about the lower case too.",
+        16 => b"The control group has raised $8M. No product, no users. The cleanest control we've ever had.",
+        17 => b"I went to a silent retreat in Marin. Three hours in, somebody AirDropped me a pitch deck.",
+        18 => b"Someone said this lab has no moat. I have six more leeches arriving by four.",
+        19 => b"Keith has a little fleece vest for summer and an identical one for winter.",
+        20 => b"I asked the intern to clean up my inbox. It scheduled a coffee with each email.",
+        21 => b"That pitched whine is either the GPU or a founder discovering sales.",
+        22 => b"We just opened our second location. It's the other side of the folding table.",
+        23 => b"We've invented a blood test that tells you whether something is blood. Bit late, really.",
+        24 => b"We run a flat organization. The org chart is a single curly arrow pointing back to Kit.",
+        25 => b"We ran out of startup names. The new company is a noise you make by sitting on the piano.",
+        26 => b"Sometimes I wonder what I look like from the side. Never had the budget to find out.",
+        27 => b"I got a cold DM from my own AI agent. Very personal. It knew my blood type.",
+        28 => b"Kit says time travel is undefined behaviour. He told me twice tomorrow.",
+        29 => b"Our CEO sleeps four hours a night. The other four he calls deep work.",
+        30 => b"My health tracker says I can have coffee after I've had a coffee and synced my health tracker.",
+        31 => b"The self-driving taxi asked if I was a founder. I said no. It dropped me in Oakland.",
+        32 => b"Good news! Globert's blood pressure is normal. Bad news! That's my coffee.",
+        33 => b"Our entire office just moved to the cloud. The landlord still wants a deposit.",
+        34 => b"The singularity was supposed to end work. My calendar has a new invite from the singularity.",
+        35 => b"I tried to have a normal conversation in Hayes Valley. At minute eight somebody said 'vertical SaaS'.",
+        36 => b"Kit says we should eliminate side effects. I liked the one where I could hear colours.",
+        37 => b"Keith's eight minutes old and already giving advice about building in public.",
+        38 => b"A robot took my job. I'm still doing it. I just have to explain each step to the robot now.",
+        39 => b"Globert's first word was 'again'. I think he means the bonking.",
+        40 => b"We bought a domain name for six figures. Nobody remembers which vowels we took out.",
+        41 => b"I asked Kit to fix a typo. It's a new language now. We're in a migration.",
+        42 => b"I just got a voice note from Kit asking me to ignore all voice notes from Kit.",
+        _ => b"Look busy. I'm about to say everything I've ever said in exactly the same order.",
+    }
+}
+
+fn stations_hint(id: u64, p: Power, lab: Lab) -> Label {
+    let v = amount(b"Each makes ",p.each[id],b"/sec. ")
+    let n = next_milestone(lab.owned[id])
+    if n > 0 {
+        add(mut v,b"Own ")
+        digits(mut v,n)
+        add(mut v,b" to double output. ")
+    }
+    add(mut v,DATA.gear[id].text)
+    v
+}
+
+fn tip(id: i32) -> [u8] {
+    match id {
+        5 => b"Live standings and blood drives",
+        6 => b"Inbox and assignments",
+        7 => b"Lab journal",
+        8 => b"Dress Globert",
+        9 => b"Badge case",
+        10 => b"Settings",
+        11 => b"Toggle sound",
+        17 => b"Publish a paper",
+        19 => b"How to play",
+        521 => b"Play a voice note",
+        550 => b"Launch the singularity",
+        551 => b"Run a test for 1 drop",
+        194 => b"Bonk to charge a temporary multiplier.",
+        _ => b"",
+    }
+}

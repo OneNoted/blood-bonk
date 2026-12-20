@@ -1,0 +1,354 @@
+namespace bonk
+
+fn turn(value: u64, n: u64, forward: bool) -> u64 {
+    if n < 2 { return 0 }
+    (value+if forward { 1 } else { n-1 })%n
+}
+
+fn show_tab(mut a: Session, tab: u64) {
+    if a.tab == 0 { a.gear_page = a.page }
+    if a.tab == 1 { a.study_page = a.page }
+    a.held = 0
+    a.tab = tab
+    a.page = if tab == 0 { a.gear_page } else if tab == 1 { a.study_page } else { 0 }
+    a.page = minimum(a.page,pages(a)-1)
+    a.focus = 0
+}
+
+fn change_page(mut a: Session, forward: bool) {
+    if a.screen == .Floor { a.held = 0; a.page = turn(a.page,pages(a),forward) }
+    else if a.screen==.Inbox && a.sheet==LIBRARY { a.page2 = turn(a.page2,(REELS+4)/5,forward) }
+    else if a.screen == .Inbox && a.sheet==THREADS {
+        let q = folder(a.box,a.sub)
+        a.page2 = turn(a.page2,(q.size+4)/5,forward)
+    }
+    else if a.screen == .Medals { a.page2 = turn(a.page2,(MEDALS+5)/6,forward) }
+    else if a.screen == .Archive { a.sheet = turn(a.sheet,minimum(a.lab.order+1,ORDERS),forward) }
+    else if a.screen == .Projects && a.sub==1 { a.sheet = turn(a.sheet,STUDIES,forward); a.page2 = a.sheet/5 }
+    else if a.screen == .Projects { a.page2 = turn(a.page2,(STUDIES+4)/5,forward) }
+    else if a.screen == .Instructions { a.sheet = turn(a.sheet,LESSONS.len,forward) }
+    else if a.screen == .Publish { a.sheet = turn(a.sheet,WARDS,forward) }
+    else if a.screen == .Closet { a.sheet = turn(a.sheet,HATS,forward) }
+    a.focus = 0
+}
+
+fn read_mail(mut a: Session) {
+    if a.screen==.Inbox { change(mut a,.Floor); return }
+    change(mut a,.Inbox)
+    a.sheet = THREADS
+    check_mail(mut a,true)
+}
+
+fn open_publish(mut a: Session) {
+    change(mut a,.Publish)
+    a.sheet = minimum(WARDS-1,a.lab.papers+1)
+}
+
+fn close(mut a: Session) {
+    let old = a.screen
+    if old==.Choir && !a.tape.enabled { reset_beat(mut a) }
+    if old==.Projects && a.sub==1 { a.sub = 0; a.focus = 0; return }
+    if old==.Samples { change(mut a,.Record) }
+    else if old==.Menu { change(mut a,.Soda) }
+    else if old==.Map { change(mut a,.Trip) }
+    else if old==.Guide { leave_guide(mut a) }
+    else if old==.Avatar || old==.Switch { change(mut a,.Profile) }
+    else if old == .Confirm { change(mut a,.Publish) }
+    else if old == .Restart || old == .Import { change(mut a,.Settings) }
+    else if old == .Grants { change(mut a,.Record) }
+    else if old == .Playing || old == .Result {
+        change(mut a,.Floor)
+        show_tab(mut a,2)
+    } else { change(mut a,.Floor) }
+}
+
+fn play_trial(mut a: Session, id: u64) {
+    if !ready_for(a.lab,id) {
+        let msg = if a.lab.rest[id] > 0.0 { joined(b"Ready in ",clock(a.lab.rest[id]).bytes) }
+            else { amount(b"Collect ",unlock_cost(id),b" total drops to play") }
+        alert(mut a,msg.bytes)
+        sound(mut a,6)
+        return
+    }
+    change(mut a,.Playing)
+    a.trial = begin_trial(mut a.lab,id)
+}
+
+fn respond(mut a: Session, choice: i32) {
+    if a.screen != .Playing { return }
+    let old = a.trial.score
+    if !try_answer(mut a.trial,choice) { return }
+    sound(mut a,if a.trial.score > old { 10+(choice%4) } else { 6 })
+    if finish_trial(mut a.lab,a.p,mut a.trial) {
+        check_bus(mut a,if a.trial.score>=3 { 30.0 } else { 5.0 },true)
+        track_task(mut a,.Tests,1)
+        if a.trial.score>=3 { track_task(mut a,.Wins,1); pod_bonus(mut a.dish,if a.trial.score==5 { 3.0 } else { 1.0 }) }
+        if a.trial.score==5 { track_task(mut a,.Perfect,1) }
+        if a.trial.id==0 { track_task(mut a,.Spin,1) }
+        if a.trial.id==1 { track_task(mut a,.Recall,1) }
+        if a.trial.id==2 { track_task(mut a,.Sort,1) }
+        change(mut a,.Result)
+        refresh(mut a)
+        sound(mut a,if a.trial.score >= 3 { 8 } else { 6 })
+    }
+}
+
+fn settings(mut a: Session, option: i32) {
+    if option == 0 { a.prefs.sound = !a.prefs.sound }
+    if option == 1 { a.prefs.music = !a.prefs.music }
+    if option == 2 { a.prefs.motion = !a.prefs.motion }
+    if option == 3 { a.prefs.quiet = !a.prefs.quiet }
+    if option == 4 { a.prefs.strong = !a.prefs.strong }
+    if option == 5 { a.request = 1 }
+    if option == 6 { change(mut a,.Import) }
+    if option == 7 { a.request = 3 }
+    if option == 8 { change(mut a,.Restart) }
+    if option == 9 { a.request = 4; a.last_stamp = a.age + 3.0 }
+    a.save = true
+}
+
+fn next_button(mut a: Session) {
+    if a.screen == .Publish {
+        if yield_for(a.lab.run) > 0 && a.sheet <= a.lab.papers+1 { change(mut a,.Confirm) }
+    } else if a.screen == .Confirm {
+        let pay = transfer(mut a.lab,a.sheet)
+        if pay > 0 {
+            a.page = 0
+            a.gear_page = 0
+            a.study_page = 0
+            a.batch = 1
+            a.tab = 0
+            refresh(mut a)
+            change(mut a,.Grants)
+            speak(mut a,RESIDENCY[a.lab.ward].rule)
+            sound(mut a,8)
+        }
+    } else if a.screen == .Restart {
+        if a.scene_age > 1.0 {
+            let prev = a.lab.event_id
+            let tier = a.lab.event_tier
+            a.lab = Lab { event_id: prev, event_tier: tier }
+            a.lab.rng = a.rng
+            a.picked = SLOTS
+            a.confirm_pet = false
+            a.merge_spot = SLOTS
+            a.earned = 0.0
+            a.buy_age = 20.0
+            a.buy_id = STATIONS+STUDIES
+            a.missing_until = 0.0
+            a.combo = 0
+            a.box = Mailbox {}
+            a.circus = Carnival {}
+            a.dish = Dish {}
+            a.trip = Journey {}
+            a.fountain = Fountain {}
+            a.shaker = Shaker {}
+            a.tape = Tape {}
+            a.dubs = Dubs {}
+            a.experiments = Experiments {}
+            a.printed = -12.0
+            a.booth = Booth {}
+            a.deck = Deck {}
+            check_mail(mut a,true)
+            a.tab = 0
+            a.page = 0
+            a.gear_page = 0
+            a.study_page = 0
+            a.batch = 1
+            refresh(mut a)
+            speak(mut a,chatter(0))
+            change(mut a,.Floor)
+            a.request = 5
+        }
+    } else if a.screen == .Import { a.request = 2 }
+    else if a.screen == .Archive && a.sheet==a.lab.order && order_ready(a.lab) {
+        change(mut a,.Floor)
+        file_order(mut a)
+    } else if a.screen == .Closet {
+        let hats = wardrobe(a.lab)
+        if hats[a.sheet].open {
+            if a.lab.hat!=a.sheet { track_task(mut a,.Dress,1) }
+            a.lab.hat = a.sheet
+            a.save = true
+            change(mut a,.Floor)
+            sound(mut a,4)
+        }
+    } else { close(mut a) }
+}
+
+fn action(mut a: Session, id: i32) {
+    if id == 0 { return }
+    if id == BONK && (a.screen == .Floor || a.screen == .Inbox) { tap(mut a); return }
+    if id>=MATINEE && id<MATINEE+11 { show_tap(mut a,(id-MATINEE).to_u64()); return }
+    if id==DEPLOY_AGI { launch_agi(mut a); return }
+    if id==RUN_DEMO { demo(mut a); return }
+    if id==REPORTS { change(mut a,.Samples); a.sheet = a.experiments.latest; return }
+    if id>=SAMPLE && id<SAMPLE+SPECIES.to_i32() && a.screen==.Samples { a.sheet = (id-SAMPLE).to_u64(); sound(mut a,9); return }
+    if id>=CHANNEL && id<PLAY_NOTE+REELS.to_i32() { direct(mut a,id); return }
+    if id>=CHOIR && id<SINGER+12 { choir_action(mut a,id); return }
+    if id<GEAR || (id>=PLAY && id<RESEARCH) { sound(mut a,9) }
+    if id>=SODA_MACHINE && id<RECIPE_CARD+20 { mix_action(mut a,id); return }
+    if id>=FIELD_TRIPS && id<STOP+24 { trip_control(mut a,id); return }
+    if id>=ANNEX_TAB && id<ANNEX_TAB+70 { dish_action(mut a,id); return }
+    if id>=PROFILE && id<CHANGE_ICON+FACES.to_i32() { account_control(mut a,id); return }
+    if id==SETTINGS+5 { a.request = 1; return }
+    if id == CLOSE || id == CANCEL { close(mut a); return }
+    if id>=SHELF && id<SHELF+20 && a.screen==.Floor {
+        a.held = 0
+        a.page = minimum((id-SHELF).to_u64(),pages(a)-1)
+        a.focus = 0
+        return
+    }
+    if id == PREV || id == PREV2 { change_page(mut a,false); return }
+    if id == NEXT || id == NEXT2 { change_page(mut a,true); return }
+    if id == CONTINUE { next_button(mut a); return }
+    if id == DRIVE { change(mut a,.League); return }
+    if id == INVITE && a.screen==.League { a.request = 12; return }
+    if id == HATS_BUTTON { change(mut a,.Closet); a.sheet = a.lab.hat; return }
+    if id == CONFIG { change(mut a,.Settings); return }
+    if id == RULES || id == RUSH_HELP { change(mut a,.Instructions); a.sheet = if id==RULES { 0 } else { 1 }; return }
+    if id == ORDER_LOG { change(mut a,.Archive); a.sheet = minimum(a.lab.order,ORDERS-1); return }
+    if id == RESEARCH_LOG { change(mut a,.Projects); return }
+    if a.screen == .Projects {
+        if id==ALL_PROJECTS { a.sub = 0; return }
+        if a.sub==1 && id==RESEARCH+a.sheet.to_i32() { buy(mut a,a.sheet,true); return }
+        if id>=PAPER_CARD && id<PAPER_CARD+STUDIES.to_i32() {
+            a.sub = 1
+            a.sheet = (id-PAPER_CARD).to_u64()
+            a.focus = 0
+            sound(mut a,9)
+            return
+        }
+    }
+    if id==TALK && a.screen==.Filed {
+        track_task(mut a,.Chat,1)
+        a.lab.chats += 1
+        speak(mut a,chatter(a.lab.chats))
+        return
+    }
+    if id == MEDAL_CASE { change(mut a,.Medals); return }
+    if id == PRESTIGE { open_publish(mut a); return }
+    if id == LOG { change(mut a,.Record); return }
+    if id == INBOX { read_mail(mut a); return }
+    if id == BLUEPRINT { change(mut a,.Grants); return }
+    if id == VOLUME {
+        a.prefs.sound = !a.prefs.sound
+        a.save = true
+        if a.prefs.sound { sound(mut a,4) }
+        return
+    }
+    if id>=OPEN_MAIL && id<OPEN_MAIL+THREADS.to_i32() { open_thread(mut a,(id-OPEN_MAIL).to_u64()); return }
+    if a.screen==.Inbox {
+        if id==REPLY || id==REPLY+1 { send_reply(mut a,a.sheet,(id-REPLY+1).to_u32()); return }
+        if id==MAIL_BACK { a.sheet = THREADS; a.focus = 0; return }
+        if id==MAIL_GO { go_to_task(mut a,a.sheet); return }
+        if id==MAIL_GET { collect_mail(mut a,a.sheet); return }
+        if id==MAIL_PIN { a.box.tracked = if a.box.tracked==a.sheet { THREADS } else { a.sheet }; a.save = true; return }
+        if id==MAIL_FLAIR { a.box.flair = if a.box.flair==a.sheet { THREADS } else { a.sheet }; a.save = true; return }
+        if id>=MAIL_FILTER && id<MAIL_FILTER+3 { a.sub = (id-MAIL_FILTER).to_u64(); a.page2 = 0; return }
+    }
+    if a.screen == .Floor || a.screen==.Inbox {
+        if id == VISIT { catch_gold(mut a) }
+        if id == ORDER { file_order(mut a) }
+        if id == TALK || id == HEARTBEAT || id == GOLD_SWITCH {
+            if id == TALK {
+                track_task(mut a,.Chat,1)
+                if !a.portrait || !a.unread_line {
+                    a.lab.chats += 1
+                    speak(mut a,chatter(a.lab.chats))
+                }
+            } else if id == GOLD_SWITCH {
+                track_task(mut a,.Valve,1)
+                a.lab.secrets += 1
+                if a.lab.secrets == 1 {
+                    earn(mut a.lab,hi(16.0,a.p.rate*8.0))
+                    speak(mut a,b"You've found the emergency ketchup. Don't ask why it's connected to the blood bag.")
+                    spray(mut a,314,213,RED,17,0)
+                } else { speak(mut a,b"The emergency has been adequately ketchuped. Step away from the valve.") }
+            } else {
+                track_task(mut a,.Pulse,1)
+                speak(mut a,if a.lab.rush>0.0 { b"That's not a heartbeat. That's the bass line." } else { b"His pulse is perfect. Which is very good for someone without a heart." })
+                sound(mut a,7)
+            }
+            if a.portrait && a.screen!=.Inbox { a.unread_line = false; change(mut a,.Filed) }
+        }
+        if id >= TABS && id < TABS+3 { show_tab(mut a,(id-TABS).to_u64()) }
+        if id >= BULK && id < BULK+3 { a.batch = if id==BULK { 1 } else if id==BULK+1 { 10 } else { 0 } }
+        if id >= GEAR && id < GEAR+STATIONS.to_i32() { buy(mut a,(id-GEAR).to_u64(),false) }
+        if id >= RESEARCH && id < RESEARCH+STUDIES.to_i32() { buy(mut a,(id-RESEARCH).to_u64(),true) }
+        if id >= PLAY && id < PLAY+3 { play_trial(mut a,(id-PLAY).to_u64()) }
+        return
+    }
+    if a.screen == .Playing && id >= ANSWER && id < ANSWER+9 { respond(mut a,id-ANSWER) }
+    if a.screen == .League && id>=MODE && id<MODE+3 { a.sub = (id-MODE).to_u64() }
+    if a.screen == .Closet && id>=CHOOSE_HAT && id<CHOOSE_HAT+10 { a.sheet = (id-CHOOSE_HAT).to_u64() }
+    if a.screen == .Grants && id>=GRANT && id<GRANT+6 {
+        if grant(mut a.lab,(id-GRANT).to_u64()) { refresh(mut a); sound(mut a,3) }
+    }
+    if a.screen == .Settings && id>=SETTINGS && id<SETTINGS+10 { settings(mut a,id-SETTINGS) }
+}
+
+fn slide(mut a: Session, x: i32, y: i32, touch: bool) {
+    a.x = x
+    a.y = y
+    a.touch = touch
+    let current = locate(a,x,y)
+    if a.hover != current { a.over_at = a.age }
+    a.hover = current
+    if a.held == BONK && current != BONK { a.held = 0 }
+}
+
+fn pointer(mut a: Session, x: i32, y: i32, phase: i32, touch: bool) {
+    slide(mut a,x,y,touch)
+    if phase == 1 {
+        a.focus = 0
+        a.held = a.hover
+        a.repeated = false
+        if a.held>=GEAR && a.held<GEAR+STATIONS.to_i32() { a.repeat = a.age+0.4 }
+        if a.held == BONK {
+            tap(mut a)
+            a.repeat = a.age + 0.32
+        }
+    }
+    if phase == 2 {
+        let id = a.held
+        a.held = 0
+        if a.screen==.Pals && id>=PET_SLOT && id<PET_SLOT+16 && a.hover>=PET_SLOT && a.hover<PET_SLOT+16 && id!=a.hover {
+            a.picked = (id-PET_SLOT).to_u64()
+            use_slot(mut a,(a.hover-PET_SLOT).to_u64())
+        } else if id == a.hover && id != BONK && !a.repeated { action(mut a,id) }
+    }
+    if phase == 3 { a.held = 0; a.hover = 0 }
+}
+
+fn shortcut(mut a: Session, code: i32, down: bool) {
+    if !down {
+        if code == 32 { a.held = 0 }
+        return
+    }
+    if code==27 && a.screen==.Inbox && a.sheet>THREADS { direct(mut a,BACKSTAGE); return }
+    if code == 27 && a.screen==.Inbox && a.sheet<THREADS { a.sheet = THREADS; return }
+    if code == 27 && a.screen != .Floor { close(mut a); return }
+    if a.screen==.Choir { instrument_key(mut a,code); return }
+    if code == 37 || code == 39 { change_page(mut a,code==39); return }
+    if a.screen == .Playing {
+        if a.trial.id == 0 && (code == 32 || code == 13) { respond(mut a,0) }
+        else if a.trial.id != 0 && code>=49 && code<=57 { respond(mut a,code-49) }
+        return
+    }
+    if a.screen != .Floor && a.screen != .Inbox { return }
+    if code == 32 {
+        a.held = BONK
+        a.repeat = a.age + 0.32
+        tap(mut a)
+    }
+    if code >= 49 && code <= 52 { if a.screen==.Inbox { change(mut a,.Floor) }; show_tab(mut a,(code-49).to_u64()) }
+    if code == 69 { action(mut a,INBOX) }
+    if code == 76 { action(mut a,DRIVE) }
+    if code == 77 { action(mut a,VOLUME) }
+    if code == 72 { action(mut a,RULES) }
+    if code == 66 { action(mut a,LOG) }
+    if code == 67 { action(mut a,ORDER) }
+    if code == 71 && a.lab.visitor > 0.0 { action(mut a,VISIT) }
+    if code == 27 { action(mut a,CONFIG) }
+}

@@ -1,0 +1,54 @@
+namespace bonk
+
+fn recording_art(r: Canvas, a: Session, x: i32, y: i32, side: i32) {
+    let b = a.booth
+    let episode = EPISODES[b.episode]
+    let t = if b.on_air { time(a) } else { 0.0 }
+    let bounce = rounded(2.0*(t*6.0).sin())
+    let top = y-side/2+bounce
+    let left = x-side/2
+    let k = b.line
+    let actor = episode.speaker[k]
+    let i = b.episode
+    let pic = a.art.gear[episode.object]
+    if i==0 { pic = if k==1 { a.art.icons[TUBE] } else { a.art.icons[BOOK] } }
+    if i==1 || i==5 || i==15 {
+        if actor==2 { pic = a.art.dax }
+        if i==5 && k==3 { pic = a.art.dax }
+        if i==1 && k>0 {
+            for j in 0..3 {
+                put(r,a.art.dax,x-25+j.to_i32()*12,y-13,25,26)
+            }
+            return
+        }
+    }
+    if i==2 && k>=2 {
+        put(r,a.art.gear[15],left-6,top,side,side)
+        put(r,a.art.gear[2],x-2,y-side/3,side*2/3,side*2/3)
+        return
+    }
+    if i==3 && k<=1 { horizon(r,x,y,side/3,t); return }
+    if i==3 && k>=2 {
+        soft(r,x-11,top,22,side,INK)
+        for j in 0..3 {
+            let color = [POPPY,GOLD,MINT]
+            let yy = top+side*(1+j.to_i32()*2)/6
+            oval(r,x,yy,5,5,if (t*3.0).to_u64()%3==j { color[j] } else { DUSK })
+        }
+        return
+    }
+    if actor==4 { pic = a.art.gear[1] }
+    if actor==5 { pic = a.art.faces[3] }
+    if i==9 { pic = a.art.faces[0] }
+    if i==11 { pic = a.art.icons[SOUND] }
+    if i==17 { pic = if k==4 { a.art.icons[CLIP] } else { a.art.icons[HEART] } }
+    put(r,pic,left,top,side,side)
+    if i==0 && k==3 {
+        for j in 0..4 {
+            box(r,x-9+(j.to_i32()%2)*10,y-9+(j.to_i32()/2)*10,9,9,BLUE)
+        }
+    }
+    if i==9 && k>0 { oval(r,x,y+1,side/4,side/4,VIOLET); glint(r,x-4,y-2,3,WHITE) }
+    if i==16 && k>0 { horizon(r,x,y,side/3,t) }
+    if k>=3 { glint(r,x-20,y-12,3,LEMON); glint(r,x+19,y+10,4,WHITE) }
+}

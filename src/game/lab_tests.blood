@@ -1,0 +1,146 @@
+namespace bonk
+
+test "catalogue and a first purchase" {
+    let lab = Lab {}
+    let data = catalog()
+    assert data.gear.len() == STATIONS
+    assert data.studies.len() == STUDIES
+    assert pending(lab, data).n == GLOBALS
+    let p = output(lab, data)
+    assert p.tap == 1.0 && p.rate == 0.0
+    assert purchase(mut lab, p, data, 0, 1) == 0
+    for i in 0..12 { let _ = bonk(mut lab, p) }
+    assert purchase(mut lab, p, data, 0, 1) == 1
+    assert lab.drops == 0.0 && lab.lifetime == 12.0 && lab.delivered[0] == 1
+    let upgraded = output(lab, data)
+    assert upgraded.rate == 0.3
+    advance(mut lab, upgraded, 40.0)
+    assert lab.drops == 12.0
+    assert quote(lab, upgraded, data, 0, 1).cost == 14.0
+}
+
+test "bulk and max spend the same as singles" {
+    let data = catalog()
+    let lab = Lab {}
+    let p = output(lab, data)
+    earn(mut lab, 500.0)
+    let other = lab.clone()
+    assert purchase(mut lab, p, data, 0, 10) == 10
+    for i in 0..10 { assert purchase(mut other, p, data, 0, 1) == 1 }
+    assert lab.drops == other.drops
+    assert purchase(mut lab, p, data, 0, 0) > 0
+    assert purchase(mut lab, p, data, 0, 0) == 0
+    assert lab.drops >= 0.0
+    assert !investigate(mut lab, data, STUDIES)
+    assert purchase(mut lab, p, data, STATIONS, 1) == 0
+}
+
+test "research needs samples and enough equipment" {
+    let data = catalog()
+    let lab = Lab {}
+    let p = output(lab, data)
+    earn(mut lab, 100000.0)
+    assert !investigate(mut lab, data, GLOBALS)
+    assert purchase(mut lab, p, data, 0, 5) == 5
+    assert pending(lab, data).ids[1] == GLOBALS
+    assert investigate(mut lab, data, GLOBALS)
+    assert !investigate(mut lab, data, GLOBALS)
+    assert (output(lab, data).rate - 4.5).abs() < 0.001
+    assert investigate(mut lab, data, 0)
+    assert output(lab, data).tap == 2.0
+    assert purchase(mut lab, p, data, 0, 5) == 5
+    assert (output(lab, data).rate - 18.0).abs() < 0.001
+}
+
+test "blood rush integrates only its remaining time" {
+    let lab = Lab {}
+    let p = Power { rate: 10.0 }
+    for i in 0..29 { assert !bonk(mut lab, p).rush }
+    let hit = bonk(mut lab, p)
+    assert hit.rush && hit.amount == 3.0
+    assert lab.drops == 32.0
+    advance(mut lab, p, 12.0)
+    assert lab.drops == 352.0
+    assert lab.rush == 0.0 && lab.charge == 0
+}
+
+test "the publication board cannot spend future citations" {
+    let lab = Lab {}
+    assert publish(mut lab) == 0
+    earn(mut lab, PAPER_GOAL)
+    lab.owned[1] = 10
+    lab.order = 5
+    lab.taps = 100
+    lab.studied[3] = true
+    assert publish(mut lab) == 1
+    assert lab.owned[1] == 0 && !lab.studied[3]
+    assert lab.drops == 0.0 && lab.run == 0.0 && lab.lifetime == PAPER_GOAL
+    assert lab.order == 5 && lab.taps == 100
+    assert grant(mut lab, 0) && !grant(mut lab, 1)
+    assert lab.citations == 1 && lab.unspent == 0
+    assert output(lab, catalog()).tap > 1.8
+}
+
+test "gold visitor only pays once" {
+    let lab = Lab { taps: 1 }
+    assert visit(mut lab, 26.0)
+    assert gold(mut lab, Power {}) > 0.0
+    assert gold(mut lab, Power {}) == 0.0
+    assert lab.visits == 1
+}
+
+test "Hex spring carries velocity across a bonk" {
+    let s = ui.motion.Spring { duration: 0.23, bounce: 0.55 }
+    let pose = ui.motion.sample(s, 1.0, 0.0, 0.0, 0.04)
+    assert pose.x > 0.0 && pose.x < 1.0 && pose.v < 0.0
+}
+
+test "the order book and medal case cover the whole shift" {
+    let data = catalog()
+    let jobs = orders()
+    let badges = achievements(data.gear)
+    assert jobs.len() == ORDERS
+    assert badges.len() == MEDALS
+    let lab = Lab {}
+    assert wardrobe(lab).len() == HATS
+    assert claim(mut lab, jobs) == 0.0
+    lab.taps = 10
+    assert claim(mut lab, jobs) == 10.0 && lab.order == 1
+    assert claim(mut lab, jobs) == 0.0
+    let fresh = check_goals(mut lab, badges, Power {})
+    assert fresh == 0
+    assert check_goals(mut lab, badges, Power {}) == MEDALS
+}
+
+test "offline progress has a cap and does not apply transient bonuses" {
+    let lab = Lab { rush: 5.0 }
+    let p = Power { rate: 10.0 }
+    assert return_to_lab(mut lab, p, -500.0) == 0.0
+    assert return_to_lab(mut lab, p, HOUR * 23.0) == 72000.0
+    assert lab.drops == lab.lifetime && lab.playtime == 0.0 && lab.rush == 0.0
+}
+
+test "trial gates, score, payout, replay and cooldown" {
+    let lab = Lab {}
+    let p = Power {}
+    assert !ready_for(lab, 0)
+    earn(mut lab, 50000.0)
+    for id in 0..TRIALS {
+        assert ready_for(lab, id)
+        let game = begin_trial(mut lab, id)
+        if id == 1 { assert !try_answer(mut game, 1) }
+        game.age = 5.0
+        for i in 0..5 {
+            game.step = if id == 0 { game.picks[i].to_f64()/100.0/(0.72+0.08*i.to_f64()) } else { 1.0 }
+            assert try_answer(mut game, game.picks[i].to_i32())
+        }
+        assert game.score == 5
+        assert finish_trial(mut lab, p, mut game)
+        assert !finish_trial(mut lab, p, mut game)
+        assert !ready_for(lab, id)
+        assert game.payout == prize(lab,p,id) * 2.0
+        assert lab.best[id] == 5 && lab.games[id] == 1
+        advance(mut lab, p, 90.0)
+        assert ready_for(lab, id)
+    }
+}

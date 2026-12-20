@@ -1,0 +1,13 @@
+.build/
+node_modules/
+test-results/
+dist/
+.wrangler/
+.env*
+!.env.example
+.thermite/
+.sst/
+.dev.vars
+.dev.vars.*
+*.bonk
+.DS_Store

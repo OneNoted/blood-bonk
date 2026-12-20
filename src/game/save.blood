@@ -1,0 +1,112 @@
+namespace bonk
+
+const SAVE_VERSION: u32 = 4
+const SAVE_BYTES: i32 = 8192
+const MAGIC: u32 = 0x4B4E4F42
+
+struct Record {
+    magic: u32 = MAGIC
+    version: u32 = SAVE_VERSION
+    time: f64 = 0.0
+    lab: Lab = Lab {}
+    prefs: Preferences = Preferences {}
+    box: Mailbox = Mailbox {}
+    circus: Carnival = Carnival {}
+    dish: Dish = Dish {}
+    trip: Journey = Journey {}
+    fountain: Fountain = Fountain {}
+    tape: Tape = Tape {}
+    dubs: Dubs = Dubs {}
+    experiments: Experiments = Experiments {}
+}
+
+fn valid_number(v: f64) -> bool { v >= 0.0 && v <= 1.0e120 }
+
+fn valid(file: Record) -> bool {
+    if file.magic != MAGIC || (file.version > SAVE_VERSION || file.version == 0) || !valid_number(file.time) { return false }
+    if file.version>=3 && (!legitimate(file.dish) || !travel_valid(file.trip) || !valid_pop(file.fountain) || !valid_tape(file.tape)) { return false }
+    if file.version>=4 && (!valid_dubs(file.dubs) || !valid_experiments(file.experiments)) { return false }
+    let l = file.lab
+    if !valid_number(l.drops) || !valid_number(l.run) || !valid_number(l.lifetime) { return false }
+    if !valid_number(l.peak) || !valid_number(l.offline) || !valid_number(l.playtime) { return false }
+    if !valid_number(l.visitor) || !valid_number(l.next_visit) || !valid_number(l.rush) { return false }
+    if l.ward >= WARDS || l.hat >= HATS || l.order > ORDERS || l.unspent > l.citations || l.rng == 0 { return false }
+    if l.citations > 1000000000 || l.papers > 1000000000 || l.taps > 1000000000000 || l.bonus >= 4 { return false }
+    if l.event_tier > 3 || l.charge > 30 || l.rush > 1000000.0 || l.visitor > 12.0 { return false }
+    for i in 0..STATIONS { if l.owned[i] > 500 || l.delivered[i] > 1000000000000 { return false } }
+    for i in 0..TRIALS { if l.best[i] > 5 || !valid_number(l.rest[i]) { return false } }
+    for i in 0..PERKS { if l.grants[i] > 5 { return false } }
+    for i in 0..REVIEWS { if l.replies[i] > 2 { return false } }
+    if file.version>=2 {
+        let c = file.circus
+        if c.mode>=STUNTS || c.star>=11 || c.moves>3 || c.appearances>1000000000000 || c.tickets>1000000000000 { return false }
+        if !valid_number(c.left) || c.left>10.0 || !valid_number(c.encore) || c.encore>4.0 { return false }
+        let m = file.box
+        if !valid_number(m.now) || m.now>1e12 || m.tracked>THREADS || m.flair>THREADS { return false }
+        let paid = 0u64
+        for i in 0..THREADS {
+            let v = m.letters[i]
+            if v.phase>FILED || v.choice>2 || (v.phase>=POSTED) != (v.choice!=0) { return false }
+            if !valid_number(v.stamp) || v.stamp>m.now || !valid_number(v.reward) || v.progress>500 { return false }
+            if i<REVIEWS && v.choice.to_u64()!=l.replies[i] { return false }
+            if v.phase==FILED { paid += 1 }
+        }
+        if paid!=m.posted { return false }
+    }
+    true
+}
+
+@overflow(wrap)
+fn checksum(bytes: [u8]) -> u32 {
+    let v = 2166136261u32
+    for i in 0..bytes.len { v = (v ^ bytes[i].to_u32()) * 16777619u32 }
+    v
+}
+
+fn resume(mut a: Session, file: Record, time: f64, import: bool) -> bool {
+    if !valid(file) { return false }
+    if import { change(mut a,.Floor); a.page = 0; a.tab = 0 }
+    a.lab = file.lab
+    a.prefs = file.prefs
+    a.circus = if file.version>=2 { file.circus } else { Carnival {} }
+    a.shaker = Shaker {}
+    a.deck = Deck {}
+    a.dubs = if file.version>=4 { file.dubs } else { Dubs {} }
+    a.booth = Booth {}
+    a.experiments = if file.version>=4 { file.experiments } else { Experiments {} }
+    a.printed = -12.0
+    a.tape = if file.version>=3 { file.tape } else { Tape {} }
+    a.fountain = if file.version>=3 { file.fountain } else { Fountain {} }
+    a.trip = if file.version>=3 { file.trip } else { Journey {} }
+    a.dish = if file.version>=3 { file.dish } else { Dish {} }
+    if file.version>=2 { a.box = file.box }
+    else {
+        a.box = Mailbox {}
+        for i in 0..REVIEWS {
+            if a.lab.replies[i]==0 { continue }
+            a.box.letters[i] = Thread { phase:ASSIGNED, choice:a.lab.replies[i].to_u32() }
+        }
+    }
+    if a.reduced { a.prefs.motion = false }
+    refresh(mut a)
+    a.away = hi(time-file.time,0.0)
+    a.earned = 0.0
+    a.restored = true
+    a.away_pay = pass_time(mut a,a.away,a.away>=60.0)
+    if a.away_pay>0.0 { change(mut a,.Away) }
+    a.box.now += lo(a.away,315360000.0)
+    check_mail(mut a,true)
+    if import { speak(mut a,b"The paperwork checks out. I recognise my own paw print.") }
+    else { speak(mut a,b"Welcome back. Everyone's where you left them. More or less.") }
+    true
+}
+
+test "save validation catches impossible inventory and invalid screens" {
+    let file = Record {}
+    assert valid(file)
+    file.lab.owned[3] = 501
+    assert !valid(file)
+    file.lab.owned[3] = 0
+    file.lab.ward = 99
+    assert !valid(file)
+}

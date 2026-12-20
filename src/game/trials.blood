@@ -1,0 +1,82 @@
+namespace bonk
+
+struct Trial {
+    id: u64 = 0
+    picks: [u64;5] = [0;5]
+    answers: [i32;5] = [0;5]
+    round: u64 = 0
+    score: u64 = 0
+    age: f64 = 0.0
+    step: f64 = 0.0
+    payout: f64 = 0.0
+}
+
+fn trial_name(i: u64) -> [u8] {
+    if i == 0 { b"Spin Class" } else if i == 1 { b"Total Recall" } else { b"Slide Sorter" }
+}
+
+fn instruction(i: u64) -> [u8] {
+    if i == 0 { b"Stop the needle in the green." }
+    else if i == 1 { b"Repeat the five flashes in order." }
+    else { b"Pick the odd cell in each slide." }
+}
+
+fn unlock_cost(i: u64) -> f64 {
+    if i == 0 { 100.0 } else if i == 1 { 2500.0 } else { 50000.0 }
+}
+
+fn prize(lab: Lab, p: Power, i: u64) -> f64 {
+    let factor = (1.0 + lab.grants[5].to_f64() * 0.4) * (1.0 + 0.5 * i.to_f64())
+    if lab.ward == 4 { factor *= 4.0 }
+    if lab.replies[3] == 1 { factor *= 2.0 }
+    hi(p.rate * 60.0, p.tap * 50.0) * factor * p.arcade
+}
+
+fn ready_for(lab: Lab, id: u64) -> bool {
+    id < TRIALS && lab.lifetime >= unlock_cost(id) && lab.rest[id] <= 0.0
+}
+
+fn begin_trial(mut lab: Lab, id: u64) -> Trial {
+    let trial = Trial { id }
+    for k in 0..5 {
+        let v = random(mut lab.rng, if id == 0 { 63 } else if id == 1 { 4 } else { 9 }).to_u64()
+        if id == 0 { v += 19 }
+        trial.picks[k] = v
+    }
+    trial
+}
+
+fn needle(t: Trial) -> i32 {
+    let x = t.step * (0.72 + 0.08 * t.round.to_f64())
+    rounded(100.0 * (1.0 - (x % 2.0 - 1.0).abs()))
+}
+
+fn ready_at(t: Trial) -> f64 {
+    if t.id == 1 { 4.65 } else { 0.0 }
+}
+
+fn try_answer(mut t: Trial, choice: i32) -> bool {
+    let round = t.round
+    if round >= 5 || t.age < ready_at(t) || (round != 0 && t.step < 0.15) { return false }
+    let want = t.picks[round].to_i32()
+    let picked = if t.id == 0 { needle(t) } else { choice }
+    let success = if t.id == 0 { picked >= want-12 && picked <= want+12 } else { picked == want }
+    if success { t.score += 1 }
+    t.answers[round] = if success { 1 } else { 0 }
+    t.round += 1
+    t.step = 0.0
+    true
+}
+
+fn finish_trial(mut lab: Lab, p: Power, mut t: Trial) -> bool {
+    if t.round != 5 || t.payout != 0.0 || !ready_for(lab, t.id) { return false }
+    let multiplier = if t.score == 5 { 2.0 } else if t.score >= 3 { 1.0 } else { 0.15 }
+    t.payout = (prize(lab, p, t.id) * multiplier).ceil()
+    earn(mut lab, t.payout)
+    if t.score == 5 { lab.shift_games[t.id] = true }
+    lab.best[t.id] = maximum(lab.best[t.id], t.score)
+    if t.score >= 3 { lab.games[t.id] += 1 }
+    lab.rest[t.id] = if t.score >= 3 { 90.0 } else { 20.0 }
+    if lab.ward == 4 { lab.rest[t.id] *= 0.25 }
+    true
+}

@@ -1,0 +1,289 @@
+namespace bonk
+
+const STATIONS: u64 = 30
+const AISLE: [u64;STATIONS] = [0,1,15,2,16,3,17,4,18,5,19,6,20,7,21,8,22,9,23,10,24,11,25,12,26,13,27,14,28,29]
+const HATS: u64 = 10
+const PERKS: u64 = 6
+const TRIALS: u64 = 3
+const GLOBALS: u64 = 20
+const STUDIES: u64 = GLOBALS + STATIONS * 2
+const ORDERS: u64 = 30
+const MEDALS: u64 = 75
+const HOUR: f64 = 3600.0
+
+struct Station {
+    name: [u8]
+    price: f64
+    rate: f64
+    text: [u8]
+    first: [u8]
+    second: [u8]
+    response: [u8]
+    later: [u8]
+}
+
+fn stations() -> Vec<Station> {
+    [
+        Station {
+            name: b"Pipette", price: 12.0, rate: 0.3
+            text: b"You press Tab. It predicts the next drop and deletes the tests."
+            first: b"Tab to fill", second: b"Autocomplete"
+            response: b"I asked for one drop. It made a landing page. There is a waitlist."
+            later: b"It removed the vein to fix a leak. The build is green."
+        },
+        Station {
+            name: b"VC leech", price: 85.0, rate: 1.3
+            text: b"Offers a pint of runway for 7% of all future blood."
+            first: b"Warm intro", second: b"Pro rata bite"
+            response: b"This is Keith. The fleece vest came with the term sheet."
+            later: b"Keith passed on us, then led the round after he heard Keith was in."
+        },
+        Station {
+            name: b"Lab intern", price: 1100.0, rate: 5.0
+            text: b"The only person who knows how the lab works. Her contract ends Thursday."
+            first: b"A living wage", second: b"Co-founder"
+            response: b"This is June. She has a PhD and a name tag that says GUEST."
+            later: b"June asked for a raise. We gave her half the company. It was cheaper."
+        },
+        Station {
+            name: b"Centrifuge", price: 21000.0, rate: 21.0
+            text: b"Separates plasma, red cells and the little USB dongle that went missing last week."
+            first: b"Spin class", second: b"Pivot faster"
+            response: b"Don't lean on that. My soup is in there and it's nearly bisque."
+            later: b"We pivoted 4,000 times a minute. Ended up right back at blood."
+        },
+        Station {
+            name: b"Series B+", price: 440000.0, rate: 130.0
+            text: b"A blood bank for founders. Deposits are safe until the group chat wakes up."
+            first: b"Stealth mode", second: b"Down round"
+            response: b"They wired the money. Our valuation is now a phone number and our revenue is a PIN."
+            later: b"We marked the fridge to market. It was full of convertible notes."
+        },
+        Station {
+            name: b"Waymosquito", price: 1e7, rate: 850.0
+            text: b"It's a robotaxi with wings. The destination is always the back of your neck."
+            first: b"Surge pricing", second: b"No drivers"
+            response: b"The mosquito has circled the Mission six times. It can't find a legal place to bite."
+            later: b"A traffic cone on its head stopped it. Dispatch sent another cone."
+        },
+        Station {
+            name: b"Agent swarm", price: 2.6e8, rate: 5600.0
+            text: b"One agent does the work. The rest make sure it knows how interesting the work is."
+            first: b"Task queue", second: b"Manager agent"
+            response: b"The agents split the task 64 ways. Five are coding. The other 59 are naming the repo."
+            later: b"Everyone delegated to everyone else. We measured the speed of light."
+        },
+        Station {
+            name: b"Hacker house", price: 8e9, rate: 65000.0
+            text: b"A painted lady in Alamo Square. Twelve founders, one fork, no paying customers."
+            first: b"Six bunk beds", second: b"Demo dinner"
+            response: b"The landlord wants a security deposit. We offered to put him on the cap table."
+            later: b"Two founders have pivoted to hot water. Big if true."
+        },
+        Station {
+            name: b"H100 farm", price: 3.2e11, rate: 950000.0
+            text: b"We grow compute in a warehouse. Sunlight stunts the seedlings."
+            first: b"Spot instance", second: b"GPU rich"
+            response: b"We finally got the chips. Someone ordered 8,000 bags of Cool Ranch."
+            later: b"The first harvest is in. Server 14 is ripe. The rest need another firmware update."
+        },
+        Station {
+            name: b"Tiny reactor", price: 1.5e13, rate: 1.6e7
+            text: b"It's a nuclear power plant for the one person still running the model locally."
+            first: b"Permit pending", second: b"Hot reload"
+            response: b"The reactor is online. I can finally run a small language model and the kettle."
+            later: b"Good news. We can keep the lights on. Bad news. We can't turn them off."
+        },
+        Station {
+            name: b"BART API", price: 9e14, rate: 3e8
+            text: b"The endpoint is Daly City. Sometimes it's the airport. Read the docs."
+            first: b"Express lane", second: b"Train on BART"
+            response: b"We added real-time arrivals. People preferred the optimistic version."
+            later: b"Kit found a race condition on the yellow line. Two trains. One platform."
+        },
+        Station {
+            name: b"Moonshot lab", price: 6.3e16, rate: 1.1e10
+            text: b"The moon has no atmosphere, gravity is cheap and nobody can swing by for a coffee."
+            first: b"Moon money", second: b"Space lasers"
+            response: b"We have an office on the moon. Three days a week in person. No exceptions."
+            later: b"The satellite is live. It beams one unsolicited calendar invite per orbit."
+        },
+        Station {
+            name: b"AGI next week", price: 5e18, rate: 4.2e11
+            text: b"A time machine that moves the goalposts exactly seven days into the future."
+            first: b"Move deadline", second: b"Next week Pro"
+            response: b"It's next week. The AGI has asked for another week. This is the first sign of human intelligence."
+            later: b"We've achieved AGI on the benchmark where you ask if we've achieved AGI."
+        },
+        Station {
+            name: b"Dyson cluster", price: 4.5e20, rate: 1.6e13
+            text: b"We wrapped a star in GPUs. It runs one request at a time. Please be concise."
+            first: b"Solar credits", second: b"Galaxy brain"
+            response: b"The sun is at 99% utilization. A developer in SoMa is centering a div."
+            later: b"An entire galaxy volunteered for inference. They're on the free tier."
+        },
+        Station {
+            name: b"Singularity", price: 5.5e22, rate: 7.1e14
+            text: b"An infinitely intelligent point in space. Currently thinking of a two-syllable .com."
+            first: b"Event horizon", second: b"God mode"
+            response: b"The singularity is here. It took one look at our cap table and went back into stealth."
+            later: b"God is real. He has invited you to a 15-minute discovery call."
+        },
+        Station {
+            name: b"Theranos box", price: 340.0, rate: 2.8
+            text: b"One drop in. Two hundred results out. June is having a very busy time behind that curtain."
+            first: b"Black turtleneck", second: b"Bigger curtain"
+            response: b"Our Theranos demo went perfectly. Nobody spotted the extension cord going to the lab next door."
+            later: b"The box is now twice as accurate. We've put a second June behind the curtain."
+        },
+        Station {
+            name: b"Cold brew", price: 4900.0, rate: 10.5
+            text: b"Replaces the water cooler. The water cooler has asked for a chance to counteroffer."
+            first: b"Nitro tap", second: b"Four shots"
+            response: b"June says the coffee tastes like blood. I have some questions about which tap she used."
+            later: b"The espresso machine is vibrating toward the door. It has a pitch meeting on Valencia."
+        },
+        Station {
+            name: b"Bloodhound", price: 96000.0, rate: 51.0
+            text: b"Can smell a single drop from two blocks away. Can smell a burrito from across the Bay."
+            first: b"Good boy", second: b"Staff engineer"
+            response: b"He found the missing sample! He also found a stick. He would like to discuss the stick first."
+            later: b"He fixed a production bug, walked himself and merged a pull request with his chin."
+        },
+        Station {
+            name: b"IV pole", price: 2.1e6, rate: 320.0
+            text: b"On wheels so the patient can attend meetings. The patient used to have an excellent excuse."
+            first: b"Caster wheels", second: b"Remote work"
+            response: b"We let the IV pole work from home. It rolled out of the building and straight onto the J Church."
+            later: b"The pole logged in from Tahoe. It says the little sun icon is a network issue."
+        },
+        Station {
+            name: b"Sourdough", price: 5.2e7, rate: 2190.0
+            text: b"A 140-year-old San Francisco starter. Needs feeding every morning and has strong opinions on rent control."
+            first: b"Starter pack", second: b"Seed round"
+            response: b"It's alive! The loaf is alive! And it would like the wifi password."
+            later: b"The starter has a starter. Keith thinks we can spin it out."
+        },
+        Station {
+            name: b"Fog machine", price: 1.4e9, rate: 18100.0
+            text: b"A cloud you can bring indoors. Solves the open floor plan by making eye contact impossible."
+            first: b"Marine layer", second: b"Karl Premium"
+            response: b"We turned it on and everyone in the Sunset put on a second jacket out of habit."
+            later: b"We've monetized the fog. The Golden Gate Bridge is visible to Pro users."
+        },
+        Station {
+            name: b"Vampire HR", price: 5.2e10, rate: 245000.0
+            text: b"Has never been seen in a mirror, yet somehow leads three weekly reflections."
+            first: b"Night shift", second: b"Fang shui"
+            response: b"HR asked to be let in. It's been four hours. Everyone's sitting very still."
+            later: b"Your benefits include unlimited PTO. All requests must be submitted in daylight."
+        },
+        Station {
+            name: b"Marrow mine", price: 2.2e12, rate: 3.7e6
+            text: b"The mine's only rule is to stop the second you hit funny bone."
+            first: b"Bone drill", second: b"Bigger canary"
+            response: b"We found a vein! The miners are cheering. The patient has asked us to use our inside voices."
+            later: b"The canary has a tiny hard hat. The union won him a tiny lunch break."
+        },
+        Station {
+            name: b"Bloodmobile", price: 1.15e14, rate: 6.7e7
+            text: b"Dispatch can find the nearest donor in seconds. Parking remains an open problem."
+            first: b"Bike lane", second: b"Double parking"
+            response: b"We finally found a parking space in North Beach. We're opening a second lab right here."
+            later: b"There are six people in line. One for blood, five for the burrito truck we parked behind."
+        },
+        Station {
+            name: b"Cloning vat", price: 7.5e15, rate: 1.7e9
+            text: b"Copies a drop perfectly, including the time it called its teacher Mum."
+            first: b"Copy and paste", second: b"Family plan"
+            response: b"We cloned the ethics committee to get a second opinion. They've asked for a third."
+            later: b"All the clones want to be called Original. You'll have to use context."
+        },
+        Station {
+            name: b"Time syringe", price: 5.6e17, rate: 6.2e10
+            text: b"Borrows drops from next Tuesday. If a man from Tuesday calls, I have died."
+            first: b"Deja vu", second: b"Deja vu again"
+            response: b"That's my old syringe! I left it in the future years ago."
+            later: b"We tried to return it. Apparently the warranty expired two days before we bought it."
+        },
+        Station {
+            name: b"Robot arm", price: 4.4e19, rate: 2.6e12
+            text: b"Can pipette 6,000 drops per second. Still loses to June at rock paper scissors."
+            first: b"Firm handshake", second: b"Human touch"
+            response: b"It waved at me! We've spent nine billion dollars and a machine is pleased to see me."
+            later: b"The hand is asking for a second hand. Says it's invented something called clapping."
+        },
+        Station {
+            name: b"Plasma star", price: 4.7e21, rate: 1.03e14
+            text: b"Technically the wrong kind of plasma. Technically the grant already cleared."
+            first: b"Solar flare", second: b"Dyson straw"
+            response: b"The health inspector says the sun counts as an open flame. Hide the other ones."
+            later: b"We've put the sun in the fridge. It's behind the small sun."
+        },
+        Station {
+            name: b"The Big B+", price: 7.3e23, rate: 4.1e15
+            text: b"Makes a small universe, waits for it to invent blood, then tips it upside down."
+            first: b"First light", second: b"More bangs"
+            response: b"There's a tiny version of me in there. He's held up a very tiny sign asking for a raise."
+            later: b"They've just discovered us. They named us after a telescope."
+        },
+        Station {
+            name: b"Spare universe", price: 1.1e25, rate: 2.7e16
+            text: b"A perfect copy of the universe. We use it to test font changes."
+            first: b"Staging", second: b"Disaster recovery"
+            response: b"We restored the universe from a backup. I'm afraid you'll need to do Monday again."
+            later: b"Kit accidentally shipped to both universes. He's typing 'small fix' in both of them."
+        }
+    ]
+}
+
+struct Study {
+    name: [u8]
+    effect: [u8]
+    text: [u8]
+    cost: f64
+    icon: u64
+    station: i32 = -1
+    goal: u64 = 0
+}
+
+fn general(name: [u8], cost: f64, icon: u64, effect: [u8], text: [u8]) -> Study {
+    Study { name, cost, icon:icon+STATIONS-15, effect, text }
+}
+
+fn research(gear: Vec<Station>) -> Vec<Study> {
+    let list: Vec<Study> = [
+        general(b"Vibe coding", 45.0, 15, b"Bonks x2", b"I typed 'make it wetter' and hit Tab. The walls are sweating."),
+        general(b"Ship on Friday", 265.0, 16, b"Bonks x3", b"Nobody can roll this back. The rollback button is in the next release."),
+        general(b"YC batch", 3500.0, 17, b"All output +25%", b"Make something people want. All eight billion people currently have blood."),
+        general(b"Token stream", 18000.0, 18, b"Bonks +1% of DPS", b"We bill by the token. This explains the new thirty-page consent form for a sneeze."),
+        general(b"Demo gods", 80000.0, 19, b"10% super bonks", b"It worked on stage. Turn off the machine and sell the company."),
+        general(b"Yerba mate", 400000.0, 21, b"Rush lasts +5s", b"The can says two servings. The second serving is the meeting I just booked with myself."),
+        general(b"Founder mode", 2.5e6, 21, b"All output x2", b"The CEO is back in the codebase. Everyone else is in a call about it."),
+        general(b"Cloud credits", 1.25e7, 22, b"Gear costs -15%", b"Free for twelve months. We have eleven months to change our name again."),
+        general(b"Long context", 7.5e7, 15, b"Bonks +2% of DPS", b"We put the entire medical library in the prompt. It remembered the ISBN."),
+        general(b"Waitlist bot", 3e8, 23, b"Gold visits +50%", b"A hundred thousand signups. Three email addresses. All of them Keith."),
+        general(b"AI wrapper", 1.5e9, 17, b"All output x2", b"I put a white coat on the chatbot. We have a moat now."),
+        general(b"Async first", 1e10, 24, b"Away time x2", b"The night shift can be a recording. The day shift can watch it at double speed."),
+        general(b"e/acc", 8e10, 20, b"Rush x3 -> x5", b"We took the brakes off the bloodmobile. The insurance form has no box for ideology."),
+        general(b"RLHF", 5e11, 18, b"Bonks +2% of DPS", b"I gave Globert a thumbs up. He grew a thumb. This will complicate the study."),
+        general(b"Pitch deck", 3.5e12, 22, b"All output x2", b"We moved the decimal point into the appendix. The entire room stood up."),
+        general(b"Exit liquidity", 5e13, 23, b"Gold rewards x3", b"The exit was a revolving door. Keith sold his shares on the second lap."),
+        general(b"Scaling laws", 6e14, 19, b"Super bonks x10", b"Each new zero added to the compute budget reduces the error rate of the previous zero."),
+        general(b"Synthetic data", 1.6e16, 21, b"All output x3", b"We trained it on its own outputs. It says all blood is made of smaller screenshots."),
+        general(b"Self-improvement", 6.2e17, 15, b"Bonks +3% of DPS", b"The agent improved its own system prompt. It now works three days a week in Lisbon."),
+        general(b"AGI (beta)", 7e19, 16, b"All output x4", b"It cured aging during the demo. Unfortunately we were on the staging database.")
+    ]
+    for tier in 0..2 {
+        for i in 0..gear.len() {
+            let item = gear[i]
+            let high = tier == 1
+            let name = if high { item.second.clone() } else { item.first.clone() }
+            let factor = if high { 5 } else { 3 }
+            let cost = item.price * (if high { 125.0 } else { 12.0 })
+            let goal: u64 = if high { 25 } else { 5 }
+            list.push(Study { name, cost, effect: std.text.to_bytes("${std.bytes.to_str_view(item.name) ?? ""} x$factor"), text: if high { item.later.clone() } else { item.text.clone() }, icon: i, station: i.to_i32(), goal })
+        }
+    }
+    list
+}

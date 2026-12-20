@@ -1,0 +1,149 @@
+namespace bonk
+
+const DAX_CARD: Picture = picture([
+    "............00000000",
+    ".........0006444444400",
+    "........056666665555540",
+    ".......05666777666555540",
+    "......0466777766666555540",
+    "......05667766666666555540",
+    ".....045666666666666655540",
+    ".....045666666666666655540",
+    ".....045566666666666655540",
+    ".....045555666666666555540",
+    ".....045555554444455554440",
+    "....0034544432222245542230",
+    "...04534553221111125531110",
+    "...04634455533333465533330",
+    "...04534455566666665556540",
+    "...04434455544445566544440",
+    "....0431445556665666455540",
+    ".....041134555556666455430",
+    ".....031113444455555346430",
+    "......01111234344444433410",
+    "......01111222111111112310",
+    "......02111111122222211110",
+    ".....043211111144665411110",
+    ".....04332111111222111110",
+    "....034543111111111111210",
+    "...0a34554321111111111210",
+    "..0aaa345543211211211110",
+    ".0aaaaa3444432111111110",
+    "0aa9aaaa33343321111100a0",
+    "09999aaaa33333300000aaaa0",
+    "099999aaaa33333aaaaa99aaa00",
+    "0999111aaaaaa0aaaa9999999aa0",
+])
+
+fn dax_card(r: Canvas) -> Tile {
+    let v = texture(r,30,32)
+    let tones = [0x211c30u32,0x211c27,0x3e3037,0x72403c,0x98533d,0xbc7652,0xd99067,0xf1b388,0x98b5ff,0x38334a,0x262534]
+    decal(target(r,v),0,0,1,tones,DAX_CARD)
+    v
+}
+
+const BEARD: Picture = picture([
+    ".........000000000",
+    "......00045555555400",
+    ".....0455666666665540",
+    "....045667777666666540",
+    "...04567788666666665540",
+    "..045678866666666666550",
+    "..0567866666666666666540",
+    ".04567666666666666666540",
+    ".04566666666666666666540",
+    ".04566666666666666665540",
+    ".04556666666666666665540",
+    ".04555555444455666554440",
+    ".03455542111223455421110",
+    "0043454333444445544433400",
+    "0543455666666665655666550",
+    "0553145532222356653222250",
+    "0453145555555556655555540",
+    "0343114555555456655555430",
+    ".00311234555445554455430",
+    "..0311123444324442344110",
+    "..0311111111112221111110",
+    "..0311111222222222221110",
+    "...011111222456665221110",
+    "...021111112223322211110",
+    "....0111121111111111110",
+    "....0211111112221111110",
+    ".....01111111221111110",
+    "......011112111111110",
+    ".......0212111111120",
+    "........00111111100",
+    "..........0000000",
+])
+
+fn duplicate(r: Canvas) -> Tile {
+    let v = texture(r,25,31)
+    let tones = [0x211c30u32,0x211c27,0x3e3037,0x693c39,0x995137,0xc57850,0xe29b6b,0xfac189,0xffedcd]
+    decal(target(r,v),0,0,1,tones,BEARD)
+    v
+}
+
+fn blank_layer(r: Canvas, tile: Tile) -> Canvas {
+    let dst = target(r,tile)
+    let k = tile.base
+    let end = k+tile.w*tile.h
+    while k<end { dst.p[k] = 0; k += 1 }
+    dst
+}
+
+fn split_sound(mut a: Session) {
+    if !a.prefs.sound { return }
+    for i in 0..(2+a.circus.moves*2) {
+        let f = 118.0*(1.0+i.to_f64()*0.22)
+        tone(mut a.audio,0.012*i.to_f64(),f*2.7,f,0.22,0.13,0)
+        tone(mut a.audio,0.012*i.to_f64(),f*5.4,f*2.0,0.14,0.05,3)
+    }
+}
+
+fn flood(r: Canvas, mut a: Session, x: i32, y: i32) {
+    let c = a.circus
+    let end = c.left<=0.0
+    if end && c.encore<2.8 { return }
+    let t = time(a)
+    let dt = hi(0.0,a.age-a.split)
+    let motion = a.prefs.motion
+    let level = minimum(3,c.moves)
+    let n = 5+level*5
+    let count = if level<1 { 5 } else { n-5 }
+    let travel = if motion { lo(1.0,dt*4.0) } else { 1.0 }
+    let fly = if motion { hi(0.0,3.8-c.encore) } else { 1.0 }
+    let stage = blank_layer(r,a.art.stage)
+    for k in 0..2 {
+        let left = k==0
+        let hit = if end { false } else {
+            zone(mut a,MATINEE+k.to_i32(),x+if left { 0 } else { 256 },y,104,188,if left { b"Split heads on the left" } else { b"Split heads on the right" })
+        }
+        let sign = if left { -1 } else { 1 }
+        for j in 0..n {
+            let i = (j*7+k*11)%23
+            let phase = i.to_f64()*2.134
+            let speed = 1.0+(j%4).to_f64()*0.52
+            let scale = if j<count && level>0 { 1.0 } else { 1.0-(1.0-travel)*(1.0-travel) }
+            let rise = (t*3.3+phase).sin()
+            let size = (31.0+(i%6).to_f64()*5.2)*scale
+            let w = rounded(size*(if hit { 1.10 } else { 1.0 })*(1.0-0.058*rise))
+            let h = rounded(size*1.14*(1.0+0.044*rise))
+            let xx = 22+((j*47+k*41)%78).to_i32()+rounded(9.0*(t*speed+phase).sin())
+            let yy = 19+((j*61+k*23)%152).to_i32()+rounded(10.0*rise)
+            let px = if left { xx } else { 360-xx }
+            let py = yy
+            if end {
+                px += sign*rounded(fly*fly*(310.0+110.0*speed))
+                py += rounded(fly*(610.0*fly-215.0*speed))
+            } else if motion {
+                px += sign*rounded((1.0-scale)*45.0)
+                py += rounded((1.0-scale)*26.0)
+            }
+            put(stage,a.art.head,px-w/2,py-h/2,w,h)
+            if w>24 && (t*1.5+phase)%3.5<0.44 {
+                glint(stage,px-w/4,py-h/3,5,WHITE)
+            }
+        }
+    }
+    put(r,a.art.stage,x,y,360,188)
+}

@@ -1,0 +1,368 @@
+namespace bonk
+
+fn store_tab(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32, i: u64) {
+    let name = if i == 0 { b"Gear" } else if i == 1 { b"Research" } else if i==2 { b"Trials" } else { b"Annex" }
+    let glyph = if i == 0 { BOX } else if i == 1 { TUBE } else if i==2 { PAD } else { STAR }
+    let hot = zone(mut a,if i==3 { ANNEX_TAB } else { TABS+i.to_i32() },x,y,w,h,name)
+    let selected = a.tab == i
+    let fill = if selected { MINT } else if hot { WHITE } else { FROST }
+    let down = if selected { PINE } else { DUSK }
+    capsule(r,x,y,w,h,fill,if selected { SEAFOAM } else { WHITE },down)
+    let gap = if a.portrait { 4 } else { 3 }
+    let size = if a.portrait { 21 } else { 16 }
+    let offset = larger(4,(w - size-gap-width(r,name,TITLE))/2)
+    put(r,a.art.icons[glyph],x+offset,y+(h-size)/2-1,size,size)
+    if i==3 && !selected && (a.trip.phase==2 || a.dish.pods>=DISPENSER) {
+        oval(r,x+offset+size-2,y+5,5,5,INK)
+        oval(r,x+offset+size-2,y+5,4,4,RED)
+        box(r,x+offset+size-4,y+3,2,2,WHITE)
+    }
+    fit(r,x+offset+size+gap,y+(h-SIZES[font_id(r,TITLE)]*3/8)/2-1,w-offset-size-gap-4,name,INK,TITLE,false)
+}
+
+fn afford_time(lab: Lab, p: Power, cost: f64) -> f64 {
+    let diff = hi(0.0,cost-lab.drops)
+    if p.rate<=0.0 { return 0.0 }
+    let base = diff / p.rate
+    let fast = lo(base / p.rush_factor,lab.rush)
+    fast + hi(0.0,base-fast*p.rush_factor)
+}
+
+fn price_eta(a: Session, cost: f64, station: u64) -> f64 {
+    let t = a.fountain.timer
+    let extra_time = a.experiments.active
+    let future = a.lab
+    let pro = a.p
+    let elapsed = 0.0
+    let price = cost
+    for i in 0..3 {
+        let p = pro
+        if extra_time>0.0 { p.rate += extra(a.experiments,p) }
+        let wait = afford_time(future,p,price)
+        let limit = if t>0.0 && extra_time>0.0 { lo(t,extra_time) } else { hi(t,extra_time) }
+        if p.rate<=0.0 { return 0.0 }
+        if limit<=0.0 || wait<=limit { return elapsed+wait }
+        advance(mut future,p,limit)
+        elapsed += limit
+        if t>0.0 && limit>=t {
+            pro = a.regular
+            if station<STATIONS && pro.discount!=a.p.discount { price = quote(future,pro,DATA,station,a.batch).cost }
+        }
+        t = hi(0.0,t-limit)
+        extra_time = hi(0.0,extra_time-limit)
+    }
+    0.0
+}
+
+fn gain(l: Lab, p: Power, i: u64, n: u64) -> f64 {
+    let old = l.owned[i]
+    let next = old+n
+    let scale = milestones(next)/milestones(old)
+    if l.ward==7 && old<25 && next>=25 { scale *= 2.0 }
+    p.each[i]*(next.to_f64()*scale-old.to_f64())*active(l,p)
+}
+
+fn short_time(seconds: f64) -> Label {
+    let t = hi(0.0,seconds)
+    if t<60.0 { return tag(b"",t.ceil().to_u64(),b"s") }
+    if t<3600.0 { return tag(b"",(t/60.0).ceil().to_u64(),b"m") }
+    if t<86400.0 { return tag(b"",(t/3600.0).ceil().to_u64(),b"h") }
+    if t<86400.0*365.0 { return tag(b"",(t/86400.0).ceil().to_u64(),b"d") }
+    if t<86400.0*36500.0 { return tag(b"",(t/(86400.0*365.0)).ceil().to_u64(),b"y") }
+    joined(b"99y+",b"")
+}
+
+fn price_button(r: Canvas, a: Session, x: i32, y: i32, w: i32, h: i32, cost: f64, count: u64, station: u64, live: bool, hot: bool, down: bool) {
+    let dy = if down { 2 } else { 0 }
+    let mark = number(cost)
+    let size = if a.portrait { 18 } else { 15 }
+    let batch = tag(b"x",count,b"")
+    let badge = if count == 0 { 0 } else { width(r,batch.bytes,BOLD)+10 }
+    if live {
+        capsule(r,x,y+dy,w,h-dy,if hot { LEMON } else { GOLD },LEMON,AMBER)
+        if badge>0 {
+            rect(r,x+3,y+3+dy,badge,h-9-dy,if hot { GOLD } else { 0xf8a749 })
+            middle(r,x+3+badge/2,y+(h-SIZES[font_id(r,BOLD)]*3/8)/2+dy-1,batch.bytes,INK,BOLD)
+        }
+        let left = badge+larger(5,(w-badge-size-3-width(r,mark.bytes,TITLE))/2)
+        put(r,a.art.icons[DROP],x+left,y+(h-size)/2+dy-1,size,size)
+        let top = y+(h-SIZES[font_id(r,TITLE)]*3/8)/2+dy-1
+        fit(r,x+left+size+3,top,w-size-left-6,mark.bytes,INK,TITLE,false)
+        return
+    }
+    let diff = (cost-a.lab.drops).ceil()
+    let wait = price_eta(a,cost,station)
+    let bar = w/2-3
+    let gap = if a.portrait { 19 } else { 16 }
+    let top = y+3
+    box(r,x-3,y+1,1,h-2,ALLOY)
+    put(r,a.art.icons[DROP],x+2,top-3,size,size)
+    fit(r,x+size+5,top,if wait>0.0 { w-56 } else { w-24 },mark.bytes,INK,BOLD,false)
+    if wait>0.0 {
+        let duration = short_time(wait)
+        let dx = x+w-1-width(r,duration.bytes,LABEL)
+        let cy = top+if a.portrait { 5 } else { 4 }
+        oval(r,dx-8,cy,5,5,MID)
+        oval(r,dx-8,cy,4,4,FOG)
+        box(r,dx-8,cy-3,1,4,MID)
+        box(r,dx-8,cy,3,1,MID)
+        right(r,x+w-1,top+1,duration.bytes,MID,LABEL)
+    }
+    if badge>0 {
+        rect(r,x+2,top+gap-4,badge,if a.portrait { 16 } else { 13 },ALLOY)
+        middle(r,x+2+badge/2,top+gap-1,batch.bytes,INK,LABEL)
+    }
+    if a.lab.drops > 0.0 || badge>0 {
+        let needed = amount(b"",diff,b" left")
+        if w-width(r,needed.bytes,LABEL)-badge-9 < 20 { needed = amount(b"-",diff,b"") }
+        let space = smaller(bar,w-width(r,needed.bytes,LABEL)-badge-9)
+        counter(r,x+4+badge,top+gap,space,7,a.lab.drops/cost,0xaabbd6,JADE,0x56d8b6)
+        right(r,x+w-1,top+gap-1,needed.bytes,if a.lab.drops/cost>=0.65 { PINE } else { MID },LABEL)
+    } else { rect(r,x+4,top+gap,w-6,6,0xc3cfe4) }
+}
+
+fn store_row(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32, row: u64) {
+    let k = a.page * row_count(a) + row
+    let gear = a.tab == 0
+    if gear && k >= STATIONS { return }
+    if !gear && k >= a.todo.n { return }
+    let id = if gear { AISLE[k] } else { a.todo.ids[k] }
+    let code = if gear { GEAR + id.to_i32() } else { RESEARCH+id.to_i32() }
+    let item = if gear { DATA.gear[id].name } else { DATA.studies[id].name }
+    let label = joined(if gear { b"Buy " } else { b"Research " },item)
+    let icon = if gear { id } else { DATA.studies[id].icon }
+    let q = if gear { quote(a.lab,a.p,DATA,id,a.batch) } else { Quote { cost: DATA.studies[id].cost, amount: 1 } }
+    let live = q.cost <= a.lab.drops && q.amount > 0
+    let bundle = if gear && a.batch != 1 { q.amount } else { 0 }
+    if bundle>0 {
+        add(mut label,b" x")
+        digits(mut label,bundle)
+    }
+    if q.amount > 0 {
+        add(mut label,b", ")
+        quantity(mut label,q.cost,true)
+        add(mut label,b" drops")
+    } else { add(mut label,b" at capacity") }
+    let hot = zone(mut a,code,x,y,w,h,label.bytes)
+    let pulse = a.buy_age < 0.34 && a.buy_id == if gear { id } else { STATIONS+id }
+    let down = a.held == code && live
+    let short = !live && a.age<a.missing_until && a.missing_id==if gear { id } else { STATIONS+id }
+    let fill: u32 = if short { 0xffe6dcu32 } else if pulse { SEAFOAM } else if hot { WHITE } else if live { 0xfffff5 } else { FOG }
+    soft(r,x,y,w,h,if hot { PINE } else { MID })
+    rect(r,x+1,y+1,w-2,h-2,if hot { LAGOON } else { ALLOY })
+    rect(r,x+1,y+1,w-2,h-4,fill)
+    box(r,x+3,y+1,w-6,2,WHITE)
+    let thumb = if a.portrait { 42 } else { 36 }
+    let rise = if hot && a.prefs.motion { 1 } else { 0 }
+    let delta = if pulse && a.prefs.motion { rounded(4.0*(a.buy_age*9.24).sin()) } else { 0 }
+    put(r,a.art.gear[icon],x+5-delta/2,y+(h-thumb)/2-1-rise-delta/2,thumb+delta,thumb+delta)
+    let size = if a.portrait { 123 } else { 102 }
+    let left = x + thumb+9
+    let right = x+w-size-8
+    let limit = if gear { right-left-26 } else { right-left-5 }
+    let y1 = if a.portrait { y+6 } else { y+7 }
+    let y2 = if a.portrait { y+25 } else { y+23 }
+    fit(r,left,y1,limit,item,INK,TITLE,false)
+    if gear {
+        let ownership = integer(a.lab.owned[id])
+        right(r,right-8,y1+1,ownership.bytes,if a.lab.owned[id]>0 { COBALT } else { MUTED },BOLD)
+        let rate = amount(b"+",gain(a.lab,a.p,id,q.amount),b" / sec")
+        fit(r,left,y2,right-left-5,rate.bytes,PINE,BODY,false)
+    } else {
+        fit(r,left,y2,right-left-5,DATA.studies[id].effect,PINE,BODY,false)
+    }
+    let price_h = if a.portrait { 36 } else { 31 }
+    if q.amount > 0 {
+        price_button(r,a,right,y+(h-price_h)/2-1,size,price_h,q.cost,bundle,if gear { id } else { STATIONS },live,hot,down)
+    } else { middle(r,right+size/2,y+15,b"MAX",PINE,BOLD) }
+}
+
+fn trial_row(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32, id: u64) {
+    let unlocked = a.lab.lifetime >= unlock_cost(id)
+    let ready = ready_for(a.lab,id)
+    let title = trial_name(id)
+    let hot = zone(mut a,PLAY+id.to_i32(),x,y,w,h,title)
+    capsule(r,x,y,w,h,if hot { WHITE } else { FOG },WHITE,STEEL)
+    let pic: u64 = if id == 0 { 3 } else if id == 1 { STATIONS+3 } else { 6 }
+    put(r,a.art.gear[pic],x+6,y+(h-40)/2-1,40,40)
+    text(r,x+52,y+9,title,INK,TITLE)
+    let hint = if !unlocked { amount(b"At ",unlock_cost(id),b" lifetime drops") }
+        else { amount(b"Win +",prize(a.lab,a.p,id).ceil(),b"") }
+    text(r,x+52,y+29,hint.bytes,if !unlocked { MID } else { PINE },BOLD)
+    if unlocked {
+        let wins = tag(b"Wins  ",a.lab.games[id],b"")
+        text(r,x+52,y+45,wins.bytes,MID,LABEL)
+    }
+    if ready {
+        capsule(r,x+w-66,y+(h-30)/2,57,30,if hot { LEMON } else { GOLD },LEMON,AMBER)
+        middle(r,x+w-38,y+(h-9)/2-1,b"Play",INK,BOLD)
+    } else if unlocked {
+        let cooldown = clock(a.lab.rest[id])
+        middle(r,x+w-38,y+(h-9)/2,cooldown.bytes,MID,BOLD)
+    } else { put(r,a.art.icons[LOCK],x+w-47,y+(h-22)/2,22,22) }
+}
+
+const SHELF: i32 = 500
+
+fn browse(r: Canvas, mut a: Session, x: i32, y: i32, w: i32) {
+    let n = pages(a)
+    if n<2 { return }
+    let h = if a.portrait { 31 } else { 23 }
+    let slots = minimum(8,n)
+    let step = (w-if a.portrait { 76 } else { 60 })/slots.to_i32()
+    let inset = (w-step*slots.to_i32())/2
+    let l = zone(mut a,PREV,x,y,inset,h,b"Previous page")
+    let next = zone(mut a,NEXT,x+w-inset,y,inset,h,b"Next page")
+    arrow(r,x+inset/2,y+h/2-2,-1,6,if l { JADE } else { INK })
+    arrow(r,x+w-inset/2,y+h/2-2,1,6,if next { JADE } else { INK })
+    let start = if n>slots { minimum(n-slots,maximum(3,a.page)-3) } else { 0 }
+    for i in 0..slots {
+        let page = i+start
+        let xx = x+inset+i.to_i32()*step
+        let number = integer(page+1)
+        let tooltip = joined(b"Page ",number.bytes)
+        let hot = zone(mut a,SHELF+page.to_i32(),xx,y,step,h,tooltip.bytes)
+        if a.page==page || hot {
+            soft(r,xx+2,y,step-4,h-1,if a.page==page { NAVY } else { WHITE })
+        }
+        middle(r,xx+step/2,y+h/2-6,number.bytes,if a.page==page { WHITE } else { INK },BOLD)
+    }
+}
+
+fn store(r: Canvas, mut a: Session) {
+    let mobile = a.portrait
+    let x = if mobile { 8 } else { 386 }
+    let y = if mobile { 390 } else { 54 }
+    let w = if mobile { 368 } else { 284 }
+    let h = if mobile { 290 } else { 293 }
+    let tabs = if mobile { 35 } else { 30 }
+    card(r,x,y,w,h,PANEL,FROST,DUSK)
+    let base_width = if mobile { 83 } else { 65 }
+    let long = w-base_width*3
+    store_tab(r,mut a,x,y,base_width,tabs,0)
+    store_tab(r,mut a,x+base_width,y,long,tabs,1)
+    store_tab(r,mut a,x+w-base_width*2,y,base_width,tabs,2)
+    store_tab(r,mut a,x+w-base_width,y,base_width,tabs,3)
+    if a.tab==3 { annex(r,mut a,x,y+tabs+4,w,h-tabs-8); return }
+    let middle = y+tabs+2
+    let base = middle + if mobile { 32 } else { 26 }
+    if a.tab == 0 {
+        text(r,x+14,middle+7,b"Buy",INK,BOLD)
+        let bw = if mobile { 90 } else { 68 }
+        for i in 0..3 {
+            let b: u64 = if i==0 { 1 } else if i==1 { 10 } else { 0 }
+            let label = if i==0 { b"x1" } else if i==1 { b"x10" } else { b"Max" }
+            let left = x+w-7-(bw+4)*(3-i.to_i32())
+            button(r,mut a,BULK+i.to_i32(),left,middle,bw,base-middle-3,label,if a.batch==b { MINT } else { FROST })
+        }
+    } else if a.tab == 1 {
+        let n = ratio(count(a.lab.studied),STUDIES)
+        add(mut n,b" studied")
+        text(r,x+12,middle+7,n.bytes,INK,BOLD)
+        button(r,mut a,RESEARCH_LOG,x+w-99,middle,91,base-middle-3,b"Library",FROST)
+    } else {
+        middle(r,x+w/2,middle+7,b"Win 3 of 5   /   Perfect pays double",INK,LABEL)
+        for k in 0..3 { trial_row(r,mut a,x+6,base+k.to_i32()*72,w-12,68,k) }
+        return
+    }
+    let step = if mobile { 46 } else { 41 }
+    let n = if mobile { 4u64 } else { 5u64 }
+    for k in 0..n { store_row(r,mut a,x+6,base+k.to_i32()*step,w-12,step-2,k) }
+    if a.tab == 1 && a.todo.n == 0 {
+        let full = count(a.lab.studied)==STUDIES
+        put(r,a.art.icons[if full { TROPHY } else { BOOK }],x+w/2-24,base+21,48,48)
+        middle(r,x+w/2,base+81,if full { b"All research complete!" } else if a.lab.ward==6 { b"Kit froze general research." } else { b"Lab caught up!" },INK,TITLE)
+        if full {
+            middle(r,x+w/2,base+103,b"Peer reviewed by 80 of your peers.",MID,BODY)
+            middle(r,x+w/2,base+119,b"All named Keith.",MID,BODY)
+            button(r,mut a,PRESTIGE,x+w/2-90,base+141,180,if a.portrait { 38 } else { 35 },b"Wards & publishing",MINT)
+        } else {
+            middle(r,x+w/2,base+109,b"Own 5 or 25 of a machine for more.",MID,BODY)
+        }
+    }
+    browse(r,mut a,x+8,y+h-if mobile { 35 } else { 28 },w-16)
+}
+
+fn order_card(r: Canvas, mut a: Session) {
+    let x = if a.portrait { 8 } else { 386 }
+    let y = if a.portrait { 686 } else { 353 }
+    let w = if a.portrait { 368 } else { 284 }
+    let ready = order_ready(a.lab)
+    let hot = zone(mut a,ORDER,x,y,w,69,if ready { b"Claim order" } else { b"Order details" })
+    card(r,x,y,w,69,if ready { SEAFOAM } else if hot { WHITE } else { PAPER },WHITE,if ready { JADE } else { 0xcd956b })
+    put(r,a.art.icons[if ready { CHECK } else { CLIP }],x+9,y+8,26,26)
+    if a.lab.order >= ORDERS {
+        text(r,x+43,y+13,b"Lab director",RUBY,TITLE)
+        text(r,x+43,y+35,b"All orders signed and filed!",INK,BODY)
+        return
+    }
+    let job = JOBS[a.lab.order]
+    let value = progress(a.lab,job.metric)
+    let name = tag(b"Order #",a.lab.order+1,b"")
+    add(mut name,b"    ")
+    add(mut name,job.name)
+    fit(r,x+39,y+9,w-122,name.bytes,if ready { PINE } else { RUBY },BOLD,false)
+    let prize = amount(b"+",job.prize,b"")
+    if ready {
+        capsule(r,x+w-78,y+7,68,31,GOLD,LEMON,AMBER)
+        middle(r,x+w-44,y+17,b"Claim!",INK,BOLD)
+    } else {
+        let left = x+w-12-width(r,prize.bytes,BOLD)
+        put(r,a.art.icons[DROP],left-19,y+6,16,16)
+        text(r,left,y+9,prize.bytes,INK,BOLD)
+    }
+    fit(r,x+39,y+26,w-52-if ready { 64 } else { 0 },job.task,INK,BODY,false)
+    let mark = reading(value,job.target)
+    right(r,x+w-13,y+47,mark.bytes,if ready { PINE } else { MID },LABEL)
+    let length = w-36-larger(62,width(r,mark.bytes,LABEL))
+    counter(r,x+14,y+46,length,10,value/job.target,INK,if ready { MINT } else { LAGOON },ICE)
+}
+
+fn dialogue(r: Canvas, mut a: Session) {
+    let hot = zone(mut a,TALK,10,353,368,69,b"Talk to Dr. Clot")
+    card(r,10,353,368,69,WHITE,WHITE,STEEL)
+    well(r,16,359,54,55,if hot { MINT } else { ICE })
+    let head = if a.prefs.motion && a.age-a.speech<0.7 { rounded((a.age*23.0).sin()) } else { 0 }
+    put(r,a.art.doctor,19,360+head,48,52)
+    let hover = if a.touch || a.age-a.over_at<0.45 || a.buy_age<1.6 { 0 } else { a.hover }
+    if hover >= GEAR && hover < GEAR+STATIONS.to_i32() {
+        let id = (hover-GEAR).to_u64()
+        let tip = stations_hint(id,a.p,a.lab)
+        text(r,81,362,DATA.gear[id].name,PINE,BOLD)
+        let _ = paragraph(r,81,377,282,tip.bytes,INK,SMALL)
+    } else if hover >= RESEARCH && hover < RESEARCH+STUDIES.to_i32() {
+        let item = DATA.studies[(hover-RESEARCH).to_u64()]
+        text(r,81,362,item.name,PLUM,BOLD)
+        let _ = paragraph(r,81,377,282,item.text,INK,BODY)
+    } else {
+        text(r,81,362,b"Dr. Clot",RUBY,BOLD)
+        if hot { right(r,364,362,b"Chat",MID,LABEL) }
+        let _ = paragraph(r,81,377,281,a.line.bytes,INK,BODY)
+    }
+}
+
+fn overlay(r: Canvas, a: Session) {
+    if a.circus.mode==0 && (a.circus.left>0.0 || a.circus.encore>3.0) { return }
+    let y = sheet_y(a)+if a.box.tracked<THREADS && a.screen==.Floor { 83 } else { 234 }
+    let x = center_x(a)
+    if a.age < a.noted && !a.prefs.quiet {
+        let w = smaller(344,width(r,a.notice.bytes,BOLD)+24)
+        soft(r,x-w/2,y-9,w,24,NIGHT)
+        fit(r,x,y-2,w-12,a.notice.bytes,LEMON,BOLD,true)
+    } else if a.age < a.earned && a.badge < MEDALS && !a.prefs.quiet {
+        let badge = BADGES[a.badge]
+        let w = width(r,badge.name,BOLD)+44
+        soft(r,x-w/2,y-9,w,24,NIGHT)
+        icon(r,a.art,TROPHY,x-w/2+6,y-5)
+        text(r,x-w/2+27,y-2,badge.name,LEMON,BOLD)
+    }
+    if !a.touch && a.age-a.over_at>0.3 {
+        let message = tip(a.hover)
+        if message.len == 0 { return }
+        let w = width(r,message,BOLD)+18
+        let left = smaller(r.w-w-8,larger(8,a.x-w/2))
+        let top = if a.y < 55 { 45 } else { a.y-32 }
+        soft(r,left,top,w,23,NIGHT)
+        middle(r,left+w/2,top+7,message,WHITE,BOLD)
+    }
+}

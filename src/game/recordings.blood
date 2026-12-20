@@ -1,0 +1,215 @@
+namespace bonk
+
+const REELS: u64 = 18
+
+struct Episode {
+    subject: [u8]
+    pitch: [u8]
+    object: u64
+    cost: f64
+    endings: [[u8];2]
+    cut: [u64;6]
+    speaker: [u64;5]
+    lines: [[u8];5]
+}
+
+const EPISODES: [Episode; REELS] = [
+    Episode {
+        subject:b"Legally binding", pitch:b"kit said i could use his voice", object:0, cost:0.0
+        endings:[b"Add Windows",b"Ask for proof"], cut:[0,96784,159264,217872,293664,353072], speaker:[0,1,0,0,0]
+        lines:[
+            b"I, Kit Langton, will finish the Blood docs this weekend.",
+            b"Dax. I said you could use it for the launch video.",
+            b"I am also thrilled to announce...",
+            b"First class Windows support. By tonight.",
+            b"That this is, in fact, me.",
+        ]
+    },
+    Episode {
+        subject:b"All hands", pitch:b"made a slack channel for the entire company", object:1, cost:30.0
+        endings:[b"Roll call",b"Let HR speak"], cut:[0,56848,132128,205072,288032,377648], speaker:[2,2,1,2,2]
+        lines:[
+            b"We should probably hire someone.",
+            b"I disagree. We're already at six people.",
+            b"Dax, why does everybody in this meeting sound like you?",
+            b"Here. Here! Present. Here. Here. Sorry, I was muted.",
+            b"Hey, it's me, from people ops. He's doing it again.",
+        ]
+    },
+    Episode {
+        subject:b"One drop", pitch:b"the theranos demo. please crop the right side", object:15, cost:340.0
+        endings:[b"Zoom out",b"Print results"], cut:[0,72720,158752,226064,295712,384816], speaker:[6,6,3,3,3]
+        lines:[
+            b"Two hundred tests. A single drop of blood.",
+            b"Inside this tiny black box is a world class laboratory.",
+            b"Could somebody please put an air hole in the box?",
+            b"I'm June, by the way. I am the laboratory.",
+            b"It's blood. Just hit print another hundred and ninety nine times.",
+        ]
+    },
+    Episode {
+        subject:b"The singularity", pitch:b"superintelligence is here. give it a sec", object:13, cost:1250.0
+        endings:[b"Book a call",b"Grant access"], cut:[0,76304,158752,230672,320288,399152], speaker:[0,6,5,5,5]
+        lines:[
+            b"We built an agent that can improve itself.",
+            b"In eight seconds, it surpassed all of human intelligence.",
+            b"Hi. I'm having a little trouble with the traffic lights.",
+            b"Of course! Here's a link to my calendar. I own all of time.",
+            b"Does the little bit of pole count? I'm on my last try.",
+        ]
+    },
+    Episode {
+        subject:b"The invoice", pitch:b"i gave the elevenlabs login to a leech", object:1, cost:5200.0
+        endings:[b"Hold for Keith",b"Dispute charge"], cut:[0,88592,159264,237328,335136,408368], speaker:[4,1,4,4,4]
+        lines:[
+            b"Thanks for calling Keith. Your call is important to Keith.",
+            b"Why is the hold music reading out my card number?",
+            b"We charge by the character. Please stay on the line.",
+            b"W. W. W. Dot. Double you. Double you. Double you.",
+            b"To cancel, just say the longest word you know.",
+        ]
+    },
+    Episode {
+        subject:b"Founder mode", pitch:b"we found a cure for baldness", object:17, cost:25000.0
+        endings:[b"Take the cure",b"Open source it"], cut:[0,68624,117280,181520,230688,351024], speaker:[6,2,1,2,2]
+        lines:[
+            b"For the first time, we're bringing hair back to the head.",
+            b"Can we make it opt in?",
+            b"It is. Just press the big button that says grow.",
+            b"It all went to my beard.",
+            b"Forty thousand stars. Zero forks. Everyone is afraid to run it.",
+        ]
+    },
+    Episode {
+        subject:b"The launch cut", pitch:b"gave the narrator a little more range", object:3, cost:145000.0
+        endings:[b"More emotion",b"Keep it flat"], cut:[0,50704,81440,175888,240928,329008], speaker:[6,6,0,7,6]
+        lines:[
+            b"For decades, we turned the blood.",
+            b"By hand.",
+            b"No. It's a centrifuge. Give me the performance of your life.",
+            b"It SPINS! My god, look at her go! She's beautiful!",
+            b"The blood is going around. It's back. It's going around again.",
+        ]
+    },
+    Episode {
+        subject:b"Model collapse", pitch:b"i let the bots argue overnight", object:9, cost:1e6
+        endings:[b"Hear the verdict",b"Check usage"], cut:[0,71696,140832,215824,324896,410928], speaker:[0,2,1,2,3]
+        lines:[
+            b"I think we should delete the whole compiler.",
+            b"And I think that shows tremendous courage.",
+            b"How long have our voice clones been agreeing with each other?",
+            b"You're absolutely right. He's absolutely right. I'm absolutely right.",
+            b"Good news. We hit the free tier. Coming down the other side.",
+        ]
+    },
+    Episode {
+        subject:b"Seed round", pitch:b"keith got twenty minutes with a partner", object:19, cost:7e6
+        endings:[b"Show traction",b"Show the moat"], cut:[0,46096,99360,171792,234272,307504], speaker:[4,3,4,3,4]
+        lines:[
+            b"We're raising a seed round.",
+            b"You handed me a wet slice of bread.",
+            b"Watch what happens if you leave it on the counter.",
+            b"Oh. It's growing. Oh god, it's growing.",
+            b"I can't tell you what's in the jar. That's the moat.",
+        ]
+    },
+    Episode {
+        subject:b"Tasteful", pitch:b"kit sent me his new color system", object:20, cost:1e8
+        endings:[b"Try dark mode",b"Make it pop"], cut:[0,81424,116256,187152,244512,326960], speaker:[1,2,1,2,1]
+        lines:[
+            b"This shade of red is the result of six months of research.",
+            b"Looks purple.",
+            b"That's the light in Miami. Put a towel over your head.",
+            b"Okay. Now it's dark purple.",
+            b"We've made it a little louder. Please step away from the screen.",
+        ]
+    },
+    Episode {
+        subject:b"Customer zero", pitch:b"we dogfood every product here", object:22, cost:1e9
+        endings:[b"Read the review",b"Issue refund"], cut:[0,78352,155168,226064,297248,359216], speaker:[2,3,4,4,3]
+        lines:[
+            b"We didn't ship it until we'd used it ourselves.",
+            b"That's great. Which one of you tried the bone marrow drill?",
+            b"I'd actually like to change my star rating.",
+            b"Five stars. I can see the stars from here.",
+            b"We'll put it back where we found it. Hold still.",
+        ]
+    },
+    Episode {
+        subject:b"A small favor", pitch:b"kit asked me to trim the launch video", object:23, cost:1e11
+        endings:[b"Cut to the chase",b"Keep the intro"], cut:[0,87056,109088,149776,203040,305456], speaker:[0,2,0,2,0]
+        lines:[
+            b"Today, we are delighted, humbled and deeply honored...",
+            b"Cut.",
+            b"Today, we are...",
+            b"Cut. There. Ship it as a still.",
+            b"Before we begin, a brief history of the circulatory system.",
+        ]
+    },
+    Episode {
+        subject:b"The offsite", pitch:b"frank booked a house with a pool", object:4, cost:1e13
+        endings:[b"Push main",b"Ask about rent"], cut:[0,68624,127520,216336,294176,365872], speaker:[3,2,0,3,2]
+        lines:[
+            b"There are twelve people here, and only one bed.",
+            b"There's a very good reason for that.",
+            b"We spent the rest on a heated pool of graphics cards.",
+            b"The pool is boiling. Somebody just ran the tests.",
+            b"We're only paying for the seconds we're asleep.",
+        ]
+    },
+    Episode {
+        subject:b"Physical API", pitch:b"i asked kit if blood had a garbage collector", object:24, cost:1e15
+        endings:[b"Call support",b"Take it outside"], cut:[0,49168,123936,180496,280352,368432], speaker:[1,3,1,4,3]
+        lines:[
+            b"No. Every allocation has an owner.",
+            b"There are three fridges full of unlabeled organs.",
+            b"Yes. Whoever opens the fridge owns those.",
+            b"Congratulations. You're now the proud owner of nine spleens.",
+            b"I put it on the curb. Somebody already put a keyboard on it.",
+        ]
+    },
+    Episode {
+        subject:b"Terminal velocity", pitch:b"put a food delivery app in the terminal", object:25, cost:1e17
+        endings:[b"Track order",b"Tip generously"], cut:[0,64016,119328,197392,274720,355120], speaker:[5,1,3,5,5]
+        lines:[
+            b"Your order arrives in negative four minutes.",
+            b"Have we finally broken the speed of light?",
+            b"No. It was here yesterday. Nobody answered the door.",
+            b"Your courier has taken a photo of you looking at this photo.",
+            b"Wonderful! Your courier will receive the tip as a child.",
+        ]
+    },
+    Episode {
+        subject:b"Saved your seat", pitch:b"the voice channel just elected a ceo", object:26, cost:1e19
+        endings:[b"Congratulate him",b"Contest vote"], cut:[0,76304,150048,200976,287008,359216], speaker:[2,0,2,2,1]
+        lines:[
+            b"I keep telling you. I'm not the CEO.",
+            b"Listen very carefully to the recording.",
+            b"I am. The CEO.",
+            b"Fine, but I want my little green dot to say away.",
+            b"Well, of course there's a gap. I cut out the word not.",
+        ]
+    },
+    Episode {
+        subject:b"Heat death", pitch:b"our largest model has finished thinking", object:27, cost:1e21
+        endings:[b"See its answer",b"See its work"], cut:[0,73744,130592,155408,224032,299312], speaker:[6,6,1,5,5]
+        lines:[
+            b"An ocean evaporated. The sun went out.",
+            b"And at last, a single line appeared.",
+            b"Go on, then.",
+            b"Sounds good! Would you like me to actually do it?",
+            b"The user said hi. They are probably greeting me.",
+        ]
+    },
+    Episode {
+        subject:b"A human touch", pitch:b"last voice note. no tricks this time", object:29, cost:1e24
+        endings:[b"Let him finish",b"Check the bill"], cut:[0,68624,145440,206096,264992,346416], speaker:[1,1,2,1,3]
+        lines:[
+            b"I just wanted to say thank you. For sticking around.",
+            b"It's a bit ridiculous how much of my life is in here.",
+            b"Kit. That's actually quite touching.",
+            b"You can stop doing my voice now. I mean it.",
+            b"That was the free sample. Should I cancel the subscription?",
+        ]
+    },
+]

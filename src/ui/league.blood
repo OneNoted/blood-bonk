@@ -1,0 +1,142 @@
+namespace bonk
+
+fn board_row(r: Canvas, a: Session, x: i32, y: i32, w: i32, h: i32, pos: u64, item: Place, own: bool) {
+    let here = own || item.id==a.live.number
+    let c = if here { PINE } else { INK }
+    let bg = if here { SEAFOAM } else if pos%2==0 { WHITE } else { FROST }
+    rect(r,x,y,w,h-1,bg)
+    let top = y+(h-SIZES[font_id(r,BOLD)]*3/8)/2-1
+    if own { text(r,x+7,top,b"You",PINE,LABEL) }
+    else if pos == 0 { icon(r,a.art,TROPHY,x+9,y+(h-16)/2-1) }
+    else {
+        let label = integer(pos+1)
+        middle(r,x+17,top,label.bytes,MID,BOLD)
+    }
+    let name = lab_name(item.id,item.card)
+    let size = h-4
+    lab_icon(r,a,item.card.emblem,x+34,y+1,size)
+    if here && !own { add(mut name,b" (you)") }
+    let space = w-110-size
+    fit(r,x+41+size,top,space,name.bytes,c,BOLD,false)
+    if !own && item.card.name[0]!=0 {
+        let unique = tag_id(item.id)
+        let at = x+49+size+width(r,name.bytes,BOLD)
+        if at+width(r,unique.bytes,LABEL)<x+w-70 { text(r,at,top+1,unique.bytes,MID,LABEL) }
+    }
+    let points = integer(item.score.to_u64())
+    right(r,x+w-9,top,points.bytes,c,BOLD)
+}
+
+fn league_view(r: Canvas, mut a: Session) {
+    let w = window(r,mut a,b"Live labs",TROPHY,400,602)
+    let copied = a.copied_until>a.age
+    let size = if a.portrait { 38 } else { 28 }
+    let right = w.x+w.w-if a.portrait { 53 } else { 42 }
+    button(r,mut a,INVITE,right-93,w.y+7,93,size,if copied { b"Copied!" } else { b"Copy link" },if copied { MINT } else { FROST })
+    let live = a.live
+    let x = w.x+12
+    let y = w.y+if a.portrait { 62 } else { 49 }
+    let width = w.w-24
+    let b = live.board
+    if !live.connected {
+        put(r,a.art.icons[HEART],w.cx-34,y+57,68,68)
+        middle(r,w.cx,y+154,b"Connecting to other labs...",INK,TITLE)
+        middle(r,w.cx,y+187,b"Your own lab still works offline.",MID,BODY)
+        button(r,mut a,PROFILE,x,w.bottom-53,width,39,b"Lab ID & saves",FROST)
+        return
+    }
+    let h = if a.portrait { 155 } else { 94 }
+    soft(r,x,y,width,h,INK)
+    rect(r,x+2,y+2,width-4,h-4,0x243b52)
+    let event = drive_name(b.event)
+    let left = clock(time_left(live))
+    text(r,x+11,y+10,event,WHITE,TITLE)
+    let count = tag(b"",live.online.to_u64(),b" online   ")
+    add(mut count,left.bytes)
+    right(r,x+width-10,y+11,count.bytes,MINT,BOLD)
+    let seconds = live.epoch.to_u32()
+    let current = reading(b.total.to_f64(),threshold(b).to_f64())
+    let level = tier(b)
+    let status = if level==3 { b"Gold!" } else if level==2 { b"Gold" } else if level==1 { b"Silver" } else { b"Bronze" }
+    let goal = joined(status,b"   ")
+    add(mut goal,current.bytes)
+    let mark = y+if a.portrait { 39 } else { 30 }
+    text(r,x+11,mark,goal.bytes,LEMON,BOLD)
+    let boost = drive_boost(seconds)
+    let points = tag(b"",b.donors.to_u64(),if b.donors==1 { b" donor" } else { b" donors" })
+    right(r,x+width-10,mark,if boost { b"2x points!" } else { points.bytes[..] },if boost { GOLD } else { ICE },BOLD)
+    counter(r,x+11,mark+if a.portrait { 22 } else { 15 },width-22,10,b.total.to_f64()/threshold(b).to_f64(),NIGHT,RED,PINK)
+    let text_y = mark+if a.portrait { 44 } else { 33 }
+    let info = if live.reward>0.0 { amount(b"Your drive bonus    +",live.reward,b" drops") }
+        else if live.given==0 { joined(b"Bonk to join. Everyone who helps shares the rewards.",b"") }
+        else { joined(drive_text(b.event),b"") }
+    let _ = paragraph(r,x+11,text_y,width-22,info.bytes,FROST,if a.portrait { BODY } else { SMALL })
+    let tabs = y+h+6
+    let row = if a.portrait { 32 } else { 21 }
+    let bh = if a.portrait { 40 } else { 26 }
+    for k in 0..3 {
+        let name = if k==0 { b"Drive" } else if k==1 { b"Today" } else { b"All time" }
+        button(r,mut a,MODE+k.to_i32(),x+(width/3)*k.to_i32(),tabs,width/3-1,bh,name,if a.sub==k { MINT } else { FROST })
+    }
+    let list_y = tabs+bh+6
+    let ranks = if a.sub == 0 { b.drive } else if a.sub == 1 { b.today } else { b.best }
+    for i in 0..LEADERS {
+        let item = ranks.list[i]
+        if item.id == 0 { break }
+        board_row(r,a,x,list_y+row*i.to_i32(),width,row,i,item,false)
+    }
+    let unit = if a.sub == 0 { b"Points this drive" } else if a.sub==1 { b"Bonks today   /   Resets at 00:00 UTC" } else { b"Lifetime online bonks" }
+    if ranks.list[2].id==0 {
+        let road = list_y+row*5
+        bloodmobile(r,a,x+6,road,width-12)
+        let sign = if ranks.list[0].id==0 { b"First bonk takes the lead." } else { unit }
+        fit(r,w.cx,road+if a.portrait { 28 } else { 23 },width,sign,MID,BODY,true)
+    } else if ranks.list[5].id==0 { fit(r,w.cx,list_y+row*6+6,width,unit,MID,BODY,true) }
+    let mine = if a.sub==0 { live.given } else if a.sub==1 { live.today } else { live.life }
+    let bottom = w.bottom-row-13
+    let edit = if a.portrait { 80 } else { 77 }
+    board_row(r,a,x,bottom,width-edit-5,row+3,0,Place {id:live.number,score:mine,card:live.card},true)
+    button(r,mut a,PROFILE,x+width-edit,bottom-3,edit,row+7,b"Lab ID",if a.cloud.status==4 { GOLD } else { MINT })
+}
+
+fn bloodmobile(r: Canvas, a: Session, x: i32, y: i32, w: i32) {
+    let t = time(a)
+    let cx = x+w/2+rounded((t*0.8).sin()*24.0)
+    let top = y-32+rounded((t*6.0).sin())
+    let phase = (t*45.0%29.0).to_i32()
+    for i in 0..10 {
+        let p = x+w/2-145+i.to_i32()*29+26-phase
+        box(r,p,y+6,14,2,ALLOY)
+    }
+    oval(r,cx,y+3,45,3,ALLOY)
+    for i in 0..2 {
+        rect(r,cx-41-i.to_i32()*7,top+10+i.to_i32()*10,if i==0 { 14 } else { 23 },2,STEEL)
+    }
+    soft(r,cx-29,top-2,45,35,INK)
+    rect(r,cx-27,top,41,31,WHITE)
+    soft(r,cx+10,top+4,20,29,INK)
+    rect(r,cx+12,top+6,16,24,ICE)
+    put(r,a.art.faces[0],cx+12,top+6,16,17)
+    soft(r,cx+10,top+18,28,15,INK)
+    box(r,cx+11,top+20,25,11,WHITE)
+    box(r,cx-27,top+21,62,4,POPPY)
+    box(r,cx+33,top+21,3,4,LEMON)
+    rect(r,cx-5,top-7,14,7,INK)
+    box(r,cx-3,top-5,10,3,if t%0.5<0.25 { RED } else { ICE })
+    rect(r,cx-23,top+3,21,15,RED)
+    box(r,cx-14,top+5,4,11,WHITE)
+    box(r,cx-18,top+9,12,4,WHITE)
+    for i in 0..2 {
+        let p = cx-15+i.to_i32()*37
+        oval(r,p,y-1,7,7,INK)
+        oval(r,p,y-1,4,4,STEEL)
+        oval(r,p,y-1,2,2,WHITE)
+        box(r,p+rounded(4.0*(t*7.0).sin()),y-1+rounded(4.0*(t*7.0).cos()),2,2,NAVY)
+    }
+    if a.live.board.donors>0 {
+        for j in 0..minimum(3,a.live.board.donors.to_u64()) {
+            let at = cx-48-j.to_i32()*21
+            put(r,a.art.gear[1],at-12,y-19-rounded(5.0*(t*5.0+j.to_f64()).sin().abs()),20,20)
+        }
+    }
+}

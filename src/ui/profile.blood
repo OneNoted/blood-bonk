@@ -1,0 +1,222 @@
+namespace bonk
+
+const PROFILE: i32 = 252
+const SAVE_CARD: i32 = 253
+const PICK_ICON: i32 = 254
+const CREATE_KEY: i32 = 255
+const RESTORE_ID: i32 = 256
+const SIGN_OUT: i32 = 257
+const SYNC: i32 = 258
+const LOCAL_COPY: i32 = 259
+const REMOTE_COPY: i32 = 260
+const NAME_SLOT: i32 = 261
+const ACCEPT_USER: i32 = 262
+const CHANGE_ICON: i32 = 270
+
+struct Cloud {
+    status: u32 = 0
+    id: u32 = 0
+    linked: bool = false
+    capable: bool = false
+    busy: bool = false
+    draft: Identity = Identity {}
+    result: u32 = 0
+    feedback: f64 = 0.0
+    other_time: f64 = 0.0
+    other_total: f64 = 0.0
+    other_bonks: u64 = 0
+    other_papers: u64 = 0
+}
+
+fn show_profile(mut a: Session) {
+    change(mut a,.Profile)
+    a.cloud.draft = a.live.card
+    a.cloud.feedback = 0.0
+}
+
+fn cloud_action(mut a: Session, code: u32) {
+    if a.cloud.busy { return }
+    a.cloud.busy = true
+    a.cloud.feedback = 0.0
+    a.request = code
+}
+
+fn outcome_cloud(mut a: Session, result: u32) {
+    a.cloud.busy = false
+    a.cloud.result = result
+    a.cloud.feedback = a.age+4.0
+    if result==0 {
+        sound(mut a,7)
+        if a.screen==.Switch { show_profile(mut a) }
+    } else { sound(mut a,6) }
+}
+
+fn account_control(mut a: Session, id: i32) {
+    if id==PROFILE { show_profile(mut a); return }
+    if a.cloud.busy { return }
+    if a.screen==.Profile {
+        if id==SAVE_CARD {
+            if valid_name(a.cloud.draft) { cloud_action(mut a,6) }
+            else { outcome_cloud(mut a,1) }
+        }
+        if id==PICK_ICON { change(mut a,.Avatar) }
+        if id==CREATE_KEY { cloud_action(mut a,7) }
+        if id==SIGN_OUT || id==RESTORE_ID {
+            change(mut a,.Switch)
+            a.sub = if id==SIGN_OUT { 1 } else { 0 }
+            a.cloud.feedback = 0.0
+        }
+        if id==SYNC {
+            if a.cloud.status==4 { change(mut a,.Conflict) }
+            else { cloud_action(mut a,4) }
+        }
+    } else if a.screen==.Avatar && id>=CHANGE_ICON && id<CHANGE_ICON+FACES.to_i32() {
+        a.cloud.draft.emblem = (id-CHANGE_ICON).to_u32()
+        change(mut a,.Profile)
+    } else if a.screen==.Switch && id==ACCEPT_USER { cloud_action(mut a,if a.sub==0 { 8 } else { 9 }) }
+    else if a.screen==.Conflict {
+        if id==LOCAL_COPY { cloud_action(mut a,10) }
+        if id==REMOTE_COPY { cloud_action(mut a,11) }
+    }
+}
+
+fn lab_icon(r: Canvas, a: Session, id: u32, x: i32, y: i32, size: i32) {
+    let n = id.to_u64()
+    let colors = [ICE,LEMON,LILAC,MINT,PINK,FROST,0xffd5a5u32,0xcacffe]
+    let bg = colors[n%8]
+    soft(r,x,y,size,size,bg)
+    if n==0 { put(r,a.art.faces[0],x+1,y+1,size-2,size-2) }
+    else if n==15 { put(r,a.art.doctor,x+1,y+1,size-2,size-2) }
+    else { put(r,a.art.gear[n%STATIONS],x+1,y+1,size-2,size-2) }
+}
+
+fn sync_status(c: Cloud) -> [u8] {
+    if c.status==1 { b"Saving..." }
+    else if c.status==2 { b"Cloud saved" }
+    else if c.status==3 { b"Offline copy" }
+    else if c.status==4 { b"Two versions" }
+    else { b"Local save" }
+}
+
+fn feedback(c: Cloud, t: f64) -> [u8] {
+    if c.busy { return b"One moment..." }
+    if c.feedback<=t { return b"" }
+    match c.result {
+        0 => b"Saved!",
+        1 => b"Use 2-16 letters or digits, spaces, - or _.",
+        2 => b"Couldn't sync. Your local copy is safe.",
+        3 => b"Passkey cancelled. Nothing changed.",
+        4 => b"Passkey unavailable here.",
+        5 => b"Choose a save first.",
+        _ => b"Couldn't complete that. Try again.",
+    }
+}
+
+fn profile_view(r: Canvas, mut a: Session) {
+    let w = window(r,mut a,b"Lab ID",KEY,346,460)
+    let x = w.x+15
+    let y = w.y+if a.portrait { 65 } else { 53 }
+    let span = w.w-30
+    let height = if a.portrait { 45 } else { 35 }
+    let right = x+span
+    let c = a.cloud
+    let name = lab_name(c.id,c.draft)
+    let id = tag_id(c.id)
+    let s = if a.portrait { 67 } else { 56 }
+    soft(r,x,y,span,s+14,NAVY)
+    let hot = zone(mut a,PICK_ICON,x+6,y+6,s+2,s+2,b"Pick a lab avatar")
+    lab_icon(r,a,c.draft.emblem,x+7,y+7,s)
+    rect(r,x+s-11,y+s-10,23,20,if hot { GOLD } else { WHITE })
+    icon(r,a.art,COG,x+s-8,y+s-8)
+    let col = x+s+21
+    fit(r,col,y+13,span-s-32,name.bytes,WHITE,if a.portrait { TITLE } else { LARGE },false)
+    let line = y+s-12
+    text(r,col,line,id.bytes,MINT,BOLD)
+    right(r,right-11,line,if c.linked { b"Passkey" } else { b"Guest" },LEMON,LABEL)
+    let field_y = y+s+if a.portrait { 51 } else { 43 }
+    let edit_w = if a.portrait { 92 } else { 84 }
+    let label = feedback(c,a.age)
+    if label.len>0 {
+        fit(r,x,field_y-21,span,label,if c.result==0 || c.busy { PINE } else { RUBY },BOLD,false)
+    } else { text(r,x,field_y-20,b"Public name",MID,BOLD) }
+    let _ = zone(mut a,NAME_SLOT,x,field_y,span-edit_w-6,height,b"Public name")
+    well(r,x,field_y,span-edit_w-6,height,WHITE)
+    button(r,mut a,SAVE_CARD,right-edit_w,field_y,edit_w,height,b"Save ID",MINT)
+    let info_y = field_y+height+if a.portrait { 25 } else { 17 }
+    put(r,a.art.icons[if c.status==2 { CHECK } else { FLOPPY }],x,info_y+6,21,21)
+    text(r,x+27,info_y+10,sync_status(c),if c.status==2 { PINE } else { MID },TITLE)
+    button(r,mut a,SYNC,right-111,info_y,111,height-1,if c.status==4 { b"Compare" } else { b"Save now" },if c.status==4 { GOLD } else { FROST })
+    let start = info_y+height+if a.portrait { 19 } else { 12 }
+    let info = if c.linked { b"Use your passkey to open this lab on another device." }
+        else if !c.capable { b"Passkeys need a supported browser. You can still export your lab in Settings." }
+        else { b"Add a passkey to keep your name, rank and lab across devices." }
+    let _ = paragraph(r,x,start,span,info,INK,BODY)
+    let bottom = w.bottom-height-13
+    let third = (span-6)/2
+    if c.capable {
+        if c.linked { button(r,mut a,SIGN_OUT,x,bottom,third,height,b"Sign out",FROST) }
+        else { button(r,mut a,CREATE_KEY,x,bottom,third,height,b"Add passkey",GOLD) }
+        button(r,mut a,RESTORE_ID,x+third+6,bottom,span-third-6,height,b"Sign in",FROST)
+    } else { button(r,mut a,SETTINGS+5,x,bottom,span,height,b"Export save",FROST) }
+}
+
+fn avatar_view(r: Canvas, mut a: Session) {
+    let w = window(r,mut a,b"Pick an avatar",HAT,357,409)
+    let size = if a.portrait { 78 } else { 72 }
+    let top = w.y+if a.portrait { 69 } else { 55 }
+    for k in 0..FACES {
+        let x = w.cx-2*size+(k%4).to_i32()*size+2
+        let y = top+(k/4).to_i32()*size
+        let name = if k==0 { b"Globert" } else if k==15 { b"Dr. Clot" } else { DATA.gear[k].name }
+        let hot = zone(mut a,CHANGE_ICON+k.to_i32(),x,y,size-4,size-4,name)
+        let own = a.cloud.draft.emblem==k.to_u32()
+        capsule(r,x,y,size-4,size-4,if own { MINT } else if hot { GOLD } else { WHITE },WHITE,STEEL)
+        lab_icon(r,a,k.to_u32(),x+8,y+7,size-20)
+    }
+}
+
+fn switch_view(r: Canvas, mut a: Session) {
+    let entering = a.sub==0
+    let w = window(r,mut a,if entering { b"Sign in" } else { b"Sign out" },KEY,250,341)
+    let x = w.x+17
+    let y = w.y+if a.portrait { 74 } else { 57 }
+    let span = w.w-34
+    let info = if entering && !a.cloud.linked { b"Signing in opens your passkey's lab. Export this guest lab first if you want to keep it. Scores stay separate." }
+        else if entering { b"We'll save this lab before switching to your other passkey. Scores stay separate." }
+        else { b"We'll save this lab and start a fresh guest lab. Use your passkey to come back." }
+    let end = paragraph(r,x,y,span,info,INK,BODY)
+    let label = feedback(a.cloud,a.age)
+    let h = if a.portrait { 45 } else { 33 }
+    if label.len>0 { fit(r,x,end+10,span,label,RUBY,BOLD,false) }
+    let base = w.bottom-12-2*h
+    button(r,mut a,SETTINGS+5,x,base,span,h-3,b"Export this lab",FROST)
+    button(r,mut a,ACCEPT_USER,x,base+h,span,h-2,if entering { b"Continue with passkey" } else { b"Save and sign out" },GOLD)
+}
+
+fn conflict_view(r: Canvas, mut a: Session) {
+    let w = window(r,mut a,b"Two saves found",FLOPPY,294,374)
+    let x = w.x+14
+    let y = w.y+if a.portrait { 65 } else { 52 }
+    let span = w.w-28
+    let c = a.cloud
+    let end = paragraph(r,x,y,span,b"Choose which lab to keep. Export this device's save first if you want a copy.",INK,BODY)
+    let gap = if a.portrait { 86 } else { 68 }
+    for i in 0..2 {
+        let top = end+12+i.to_i32()*gap
+        let local = i==0
+        let total = if local { a.lab.lifetime } else { c.other_total }
+        let actions = if local { a.lab.taps } else { c.other_bonks }
+        let title = if local { b"This device" } else { b"Cloud" }
+        let name = amount(b"",total,b" drops")
+        let detail = tag(b"",actions,b" bonks    ")
+        digits(mut detail,if local { a.lab.papers } else { c.other_papers })
+        add(mut detail,b" papers")
+        let hot = zone(mut a,if local { LOCAL_COPY } else { REMOTE_COPY },x,top,span,gap-5,title)
+        capsule(r,x,top,span,gap-5,if hot { SEAFOAM } else { WHITE },WHITE,STEEL)
+        text(r,x+11,top+10,title,INK,TITLE)
+        right(r,x+span-17,top+10,name.bytes,PINE,BOLD)
+        text(r,x+11,top+gap-31,detail.bytes,MID,BODY)
+        arrow(r,x+span-15,top+gap-27,1,5,COBALT)
+    }
+    button(r,mut a,SETTINGS+5,x,w.bottom-46,span,34,b"Export this lab",FROST)
+}

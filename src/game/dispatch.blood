@@ -1,0 +1,212 @@
+namespace bonk
+
+const THREADS: u64 = 28
+const INCOMING: u32 = 1
+const POSTED: u32 = 2
+const ASSIGNED: u32 = 3
+const DELIVERED: u32 = 4
+const FILED: u32 = 5
+
+copy enum Request { Bonks, Gear, Leeches, Rush, Gold, Wins, Perfect, Sort, Spin, Recall, Chat, Pulse, Valve, Dress, Tests }
+
+struct Errand { kind: Request, n: u64, label: [u8] }
+
+struct Letter {
+    author: u64
+    subject: [u8]
+    body: [u8]
+    left: [u8]
+    right: [u8]
+    response1: [u8]
+    response2: [u8]
+    task1: Errand
+    task2: Errand
+}
+
+fn who(author: u64) -> [u8] {
+    match author {
+        0 => b"Kit Langton",
+        1 => b"dax",
+        2 => b"Frank",
+        3 => b"Jay",
+        4 => b"Adam",
+        5 => b"Dr. Clot",
+        6 => b"Keith",
+        _ => b"Globert",
+    }
+}
+
+fn task(kind: Request, n: u64, label: [u8]) -> Errand { Errand {kind,n,label} }
+
+fn assignment(id: u64, first: bool) -> Errand {
+    match id {
+        0 => if first { task(.Gear,2,b"Buy two pieces of gear") } else { task(.Bonks,20,b"Bonk 20 times") },
+        1 => if first { task(.Leeches,2,b"Hire two more VC leeches") } else { task(.Chat,3,b"Consult Dr. Clot 3 times") },
+        2 => if first { task(.Valve,1,b"Check the valve below the bag") } else { task(.Dress,1,b"Put on a new outfit") },
+        3 => if first { task(.Wins,1,b"Win any trial") } else { task(.Spin,1,b"Finish Spin Class") },
+        4 => if first { task(.Gold,1,b"Catch a gold platelet") } else { task(.Bonks,100,b"Bonk 100 times") },
+        5 => if first { task(.Gear,5,b"Buy five pieces of gear") } else { task(.Recall,1,b"Finish Total Recall") },
+        6 => if first { task(.Pulse,3,b"Tap the heart monitor 3 times") } else { task(.Rush,2,b"Trigger 2 Rushes") },
+        7 => if first { task(.Sort,1,b"Finish Slide Sorter") } else { task(.Gold,2,b"Catch 2 gold platelets") },
+        8 => if first { task(.Recall,2,b"Finish Total Recall twice") } else { task(.Dress,2,b"Change outfits twice") },
+        _ => if first { task(.Perfect,1,b"Get a perfect trial score") } else { task(.Bonks,500,b"Bonk 500 times") },
+    }
+}
+
+fn correspondence() -> Vec<Letter> {
+    let list: Vec<Letter> = []
+    for i in 0..REVIEWS {
+        let v = MAIL[i]
+        list.push(Letter {
+            author: 0,subject:v.title,body:v.letter,left:v.yes,right:v.no,
+            response1:v.yes_reply,response2:v.no_reply,task1:assignment(i,true),task2:assignment(i,false)
+        })
+    }
+    list.push(Letter {
+        author: 1, subject: b"who hired you"
+        body: b"i checked the payroll and you're on it. so is a leech. i don't do hiring. the leech denies all involvement."
+        left: b"You signed it.", right: b"Keith did."
+        response1: b"that's a coffee ring. it does look a lot like my signature. enjoy the dental."
+        response2: b"he's promoted you. i'm two levels below a leech. please approve my vacation."
+        task1: task(.Bonks,12,b"Clock in with 12 bonks"), task2: task(.Leeches,1,b"Hire a VC leech")
+    })
+    list.push(Letter {
+        author: 1, subject: b"purple is in production"
+        body: b"i left the samples next to my blueberry yoghurt. the lab says it's a new blood type. nobody in this building can admit to spilling something."
+        left: b"Roll it back", right: b"Ship a darker purple"
+        response1: b"rolled back the colour. the grapes still have it cached."
+        response2: b"good call. nobody saw the outage because it's nearly black."
+        task1: task(.Valve,1,b"Tap the valve under the bag"), task2: task(.Rush,1,b"Get a Blood Rush")
+    })
+    list.push(Letter {
+        author: 2, subject: b"Please stop CCing dax"
+        body: b"He's busy. Send all complaints to me. So far this morning all 41 are from the same leech."
+        left: b"Merge duplicates", right: b"Call the customer"
+        response1: b"One ticket remains. The subject is 'I am hungry' and the priority is somehow Wednesday."
+        response2: b"He's very polite over the phone. Has he always made that little dial-up noise?"
+        task1: task(.Gear,3,b"Buy 3 pieces of gear"), task2: task(.Chat,2,b"Speak to Dr. Clot twice")
+    })
+    list.push(Letter {
+        author: 0, subject: b"Your pipette is in B flat"
+        body: b"We've started a radio station. The pipette is in B flat and the leech brought his own mic."
+        left: b"More cowbell", right: b"Solo the leech"
+        response1: b"We put the bell on the cow. Nobody noticed we had a cow until the second chorus."
+        response2: b"Recorded a beautiful solo. On playback there's just a sixteen-second slurp and some light applause."
+        task1: task(.Pulse,4,b"Tap the heart monitor 4 times"), task2: task(.Leeches,3,b"Hire 3 VC leeches")
+    })
+    list.push(Letter {
+        author: 1, subject: b"out of nouns"
+        body: b"by the time i find a domain someone has built another product. kit says we can generate a language. that will also need a name."
+        left: b"Name it Verb", right: b"Buy every vowel"
+        response1: b"verb is taken. ran it through the verb machine. apparently we're called Verbing now."
+        response2: b"thanks. frank has sold the vowels back to us as a subscription. rnng grt."
+        task1: task(.Bonks,75,b"Demonstrate the verb 75 times"), task2: task(.Gear,5,b"Buy 5 pieces of gear")
+    })
+    list.push(Letter {
+        author: 1, subject: b"do not open SKILL.md"
+        body: b"there's a note behind the yoghurt in the staff fridge. if anybody asks, that's where we keep our entire training department."
+        left: b"Open the yoghurt", right: b"Read SKILL.md"
+        response1: b"the building is leaning 4 degrees. leave it. gives the dashboard a sense of motion."
+        response2: b"it's a photo of a leech doing his best. i keep a copy in my wallet."
+        task1: task(.Gold,1,b"Catch a gold platelet"), task2: task(.Spin,1,b"Finish Spin Class")
+    })
+    list.push(Letter {
+        author: 3, subject: b"One normal product"
+        body: b"The bank has flagged our last four invoices. Rune. Blood. Emergency candles. A goat. Can we call this something normal?"
+        left: b"Office supplies", right: b"Misc. rituals"
+        response1: b"They accepted it. Please mark the pentagram as a five-way extension lead."
+        response2: b"The accountant has joined the order. I meant the purchase order. Too late."
+        task1: task(.Gear,10,b"Order 10 pieces of gear"), task2: task(.Rush,2,b"Complete 2 Rushes")
+    })
+    list.push(Letter {
+        author: 4, subject: b"The terminal smells incredible"
+        body: b"Someone bought coffee from the command line and set the delivery address to stdout. It's pouring out of my laptop."
+        left: b"Pipe it to a mug", right: b"Serve it at the offsite"
+        response1: b"Thanks. Running it with two pipes made a flat white. Nobody touch anything."
+        response2: b"Everyone is awake. We had nine product launches in the taxi."
+        task1: task(.Valve,2,b"Tap the bag valve twice"), task2: task(.Bonks,150,b"Pour 150 bonks")
+    })
+    list.push(Letter {
+        author: 1, subject: b"inferno cluster"
+        body: b"every machine runs everything. no more network hops. the toaster is serving frank's calendar and the toast is a bit late."
+        left: b"Deploy the butter", right: b"Cool the rack"
+        response1: b"first globally consistent breakfast. crumbs are eventually consistent."
+        response2: b"great. every server is now a fridge. latency is down to one cold start."
+        task1: task(.Tests,2,b"Complete 2 trials"), task2: task(.Gold,2,b"Catch 2 gold platelets")
+    })
+    list.push(Letter {
+        author: 0, subject: b"The worktree has roots"
+        body: b"Zero-cost worktrees. I said it on the website. The gardener would like to know who approved that sentence."
+        left: b"Prune a branch", right: b"Water main"
+        response1: b"We cut off the wrong branch and lost Tuesday. It was mostly meetings."
+        response2: b"Wonderful. A pull request just fell out. It's ripe."
+        task1: task(.Sort,1,b"Finish Slide Sorter"), task2: task(.Pulse,5,b"Tap the heart monitor 5 times")
+    })
+    list.push(Letter {
+        author: 5, subject: b"Dictated with Hex"
+        body: b"Hex, email the patient their results. No, the patient. Never mind. Delete that. Oh hello, are you getting all this?"
+        left: b"Loud and clear", right: b"You're still recording"
+        response1: b"I've just sent the lab my entire walk home. Please skip the part where I say hello to a parked car."
+        response2: b"Good catch. Hex, remember to thank them later. No, later. Oh for heaven's sake."
+        task1: task(.Chat,3,b"Chat with Dr. Clot 3 times"), task2: task(.Recall,1,b"Finish Total Recall")
+    })
+    list.push(Letter {
+        author: 0, subject: b"Parser update"
+        body: b"Considering changing how we parse periods based on the time of day. I value your input until 4:59."
+        left: b"Sounds good.", right: b"Sounds good?"
+        response1: b"That period resolved to an entire week. You now have a very generous lunch break."
+        response2: b"The question mark has applied to become a type. We haven't told it yet."
+        task1: task(.Rush,3,b"Start 3 Rushes"), task2: task(.Tests,3,b"Complete 3 trials")
+    })
+    list.push(Letter {
+        author: 2, subject: b"Found more capacity"
+        body: b"Good news. I found more GPUs. The bad news is they're the size of the building and our lift has a weight limit."
+        left: b"Take the stairs", right: b"Move the building"
+        response1: b"Done. Whoever put a CAPTCHA on the fire door owes me an afternoon."
+        response2: b"We now work inside one giant graphics card. Very warm. Incredible windows."
+        task1: task(.Bonks,200,b"Climb 200 bonks"), task2: task(.Gear,12,b"Buy 12 pieces of gear")
+    })
+    list.push(Letter {
+        author: 1, subject: b"does anybody here work here"
+        body: b"found out what we're building by reading about it on my phone. did we ship an entire blood bank while i was in the shower"
+        left: b"Yes, check the app", right: b"We also shipped the shower"
+        response1: b"it says i'm preapproved for a small loan of myself."
+        response2: b"noticed. the hot tap has a changelog now."
+        task1: task(.Pulse,6,b"Refresh the heart monitor 6 times"), task2: task(.Gold,2,b"Catch 2 gold platelets")
+    })
+    list.push(Letter {
+        author: 0, subject: b"Small binary"
+        body: b"I've got the package manager down to three megabytes. The remaining half is a lovely recording of a chair squeaking."
+        left: b"Keep the chair", right: b"Remove the office"
+        response1: b"As requested the chair now squeaks in every supported architecture."
+        response2: b"Impressive reduction. Can I come in from the car park now?"
+        task1: task(.Recall,1,b"Finish Total Recall"), task2: task(.Wins,1,b"Win any trial")
+    })
+    list.push(Letter {
+        author: 3, subject: b"Native desk"
+        body: b"We replaced the desktop with Rune. In retrospect, we should have taken everyone's drinks off it first."
+        left: b"Build a coaster", right: b"Revert to oak"
+        response1: b"The coaster uses less memory than the napkin. The napkin is being rewritten."
+        response2: b"Nice. I missed the little drawer that contained every cable except the one I needed."
+        task1: task(.Wins,2,b"Win 2 trials"), task2: task(.Gear,14,b"Buy 14 pieces of gear")
+    })
+    list.push(Letter {
+        author: 6, subject: b"my first pull request"
+        body: b"i removed the blood. tests red before. tests white now. looks like an improvement. love keith"
+        left: b"Approve", right: b"Request changes"
+        response1: b"thank you. you will notice i have also removed the branch. i was still hungry."
+        response2: b"have put the blood back in alphabetical order. please look under B."
+        task1: task(.Gold,2,b"Catch 2 gold platelets"), task2: task(.Sort,2,b"Finish Slide Sorter twice")
+    })
+    list.push(Letter {
+        author: 7, subject: b"one small thing"
+        body: b"hello. it's me. do you know how long it takes to type this with no hands. i wanted to say thank you."
+        left: b"Thank you, Globert.", right: b"Want to run the place?"
+        response1: b"i printed this out. it is on my fridge. i also bought a fridge."
+        response2: b"yes. first order of business. i have made kit a little hat. this took much longer than the email."
+        task1: task(.Bonks,50,b"Give Globert 50 bonks"), task2: task(.Dress,1,b"Try a different outfit")
+    })
+    list
+}
+
+const CONTACTS: [Letter; THREADS] = correspondence()

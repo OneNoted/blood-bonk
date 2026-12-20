@@ -1,0 +1,128 @@
+namespace bonk
+
+fn hacker_house(r: Canvas, x: i32, y: i32) {
+    rect(r,x+2,y+8,20,16,INK)
+    box(r,x+3,y+9,18,13,0xe68c97)
+    box(r,x+3,y+10,18,1,WHITE)
+    box(r,x+3,y+16,18,1,INK)
+    box(r,x+3,y+17,18,1,LEMON)
+    box(r,x+16,y+2,4,7,INK)
+    box(r,x+17,y+3,2,5,RED)
+    for j in 0..8 {
+        let k = j.to_i32()
+        box(r,x+10-k,y+k+1,5+2*k,3,INK)
+        if k>=2 { box(r,x+12-k,y+k+1,2*k,2,PINK) }
+    }
+    box(r,x+10,y+5,5,4,INK)
+    box(r,x+11,y+6,3,2,ICE)
+    for k in 0..3 {
+        let left = x+4+6*k.to_i32()
+        rect(r,left,y+11,5,5,INK)
+        box(r,left+1,y+12,3,3,BLUE)
+        box(r,left+1,y+12,2,2,LEMON)
+        box(r,left+1,y+18,4,5,INK)
+        box(r,left+2,y+19,2,3,if k==1 { RUBY } else { ICE })
+    }
+    box(r,x+1,y+22,22,1,STEEL)
+    box(r,x,y+23,24,1,INK)
+}
+
+fn data_center(r: Canvas) {
+    for k in 0..3 {
+        let y = k.to_i32()*7+2
+        rect(r,2,y,20,8,INK)
+        box(r,3,y+1,18,5,DUSK)
+        box(r,4,y+1,16,1,STEEL)
+        box(r,4,y+3,10,2,NIGHT)
+        for j in 0..3 { box(r,5+3*j.to_i32(),y+3,1,2,0xaff453) }
+        box(r,16,y+3,3,2,if k==2 { RED } else { MINT })
+        pixel(r,16,y+3,WHITE)
+    }
+    glint(r,21,4,3,AMBER)
+    glint(r,21,4,2,LEMON)
+}
+
+fn agent_swarm(r: Canvas) {
+    for k in 0..3 {
+        let x = if k==0 { 0 } else if k==1 { 11 } else { 6 }
+        let y = if k==2 { 10 } else { 1 }
+        let c = if k==0 { LILAC } else if k==1 { ICE } else { MINT }
+        box(r,x+6,y,1,4,INK)
+        box(r,x+5,y,3,2,RED)
+        rect(r,x,y+3,13,9,INK)
+        rect(r,x+1,y+4,11,7,c)
+        rect(r,x+2,y+5,9,5,INK)
+        box(r,x+4,y+6,1,3,WHITE)
+        box(r,x+8,y+6,1,3,WHITE)
+        box(r,x+6,y+8,1,1,PINK)
+    }
+}
+
+fn glow_chip(r: Canvas, id: u64) {
+    if id==0 {
+        glint(r,6,5,5,VIOLET)
+        glint(r,6,5,3,LILAC)
+        glint(r,6,5,1,WHITE)
+        glint(r,18,15,3,AMBER)
+        glint(r,18,15,2,GOLD)
+    }
+    if id==1 {
+        box(r,12,12,8,4,INK)
+        box(r,12,13,8,2,ICE)
+        box(r,15,12,2,4,MINT)
+        rect(r,2,13,8,9,INK)
+        box(r,3,14,6,6,0xc97927)
+        rect(r,4,15,4,4,GOLD)
+        box(r,5,15,2,3,LEMON)
+    }
+    if id==4 {
+        box(r,10,7,4,2,GOLD)
+        glint(r,6,5,3,AMBER)
+        glint(r,6,5,2,LEMON)
+        glint(r,21,18,2,GOLD)
+    }
+    if id==5 {
+        rect(r,8,6,11,8,INK)
+        box(r,9,7,9,5,WHITE)
+        rect(r,9,3,7,4,INK)
+        box(r,10,4,5,1,MINT)
+        box(r,9,9,9,1,BLUE)
+        box(r,13,9,3,2,JADE)
+        box(r,16,9,3,2,LILAC)
+    }
+    if id==11 {
+        line(r,9,17,15,13,WHITE)
+        line(r,4,21,12,16,LEMON)
+        rect(r,14,8,8,5,INK)
+        box(r,15,9,6,3,FROST)
+        box(r,15,10,4,1,BLUE)
+        box(r,13,12,3,2,AMBER)
+    }
+    if id==13 {
+        line(r,2,18,22,4,VIOLET)
+        for k in 0..3 {
+            let at = k.to_i32()
+            box(r,2+at*7,15-at*5,6,5,INK)
+            box(r,3+at*7,16-at*5,4,3,BLUE)
+            box(r,3+at*7,16-at*5,4,1,ICE)
+        }
+    }
+}
+
+fn horizon(r: Canvas, cx: i32, cy: i32, size: i32, t: f64) {
+    let n = size
+    oval(r,cx,cy,n,n,INK)
+    oval(r,cx,cy,n-1,n-1,VIOLET)
+    oval(r,cx,cy,n-2,n-2,PINK)
+    oval(r,cx,cy,n-3,n-3,LEMON)
+    oval(r,cx,cy,n-4,n-4,NIGHT)
+    let reach = n+n/4
+    for j in 0..(2*reach+1).to_u64() {
+        let x = j.to_i32()-reach
+        let y = cy-x/3
+        let star = ((x+32).to_f64()+t*13.0)%10.0<5.0
+        box(r,cx+x,y,1,3,AMBER)
+        box(r,cx+x,y,1,1,if star { WHITE } else { LEMON })
+    }
+    glint(r,cx+n-1,cy-n+1,2,WHITE)
+}

@@ -1,0 +1,130 @@
+namespace bonk
+
+fn trial_progress(r: Canvas, a: Session, x: i32, y: i32) {
+    for k in 0..5 {
+        let v = x-57+k.to_i32()*24
+        let hit = a.trial.answers[k] != 0
+        rect(r,v,y,18,18,if a.trial.round==k { COBALT } else { NAVY })
+        rect(r,v+2,y+2,14,14,if a.trial.round>k { if hit { MINT } else { PINK } } else { WHITE })
+        if a.trial.round > k { icon(r,a.art,if hit { CHECK } else { ESC },v+1,y+1) }
+    }
+}
+
+fn spin_class(r: Canvas, mut a: Session, x: i32, y: i32) {
+    let t = a.trial
+    let pos = needle(t)
+    let target = t.picks[t.round].to_i32()
+    let left = x-125
+    soft(r,x-151,y,302,132,NAVY)
+    rect(r,x-149,y+2,298,128,NIGHT)
+    for k in 0..16 {
+        let angle = k.to_f64()*0.392699+if a.prefs.motion { t.age*2.7 } else { 0.0 }
+        let u = x+rounded(50.0*angle.cos())
+        let v = y+42+rounded(27.0*angle.sin())
+        rect(r,u-3,v-3,6,6,if k%2==0 { MINT } else { LILAC })
+    }
+    put(r,a.art.gear[3],x-24,y+18,48,48)
+    let within = pos>=target-12 && pos<=target+12
+    rect(r,left-4,y+86,258,23,NAVY)
+    rect(r,left+(target-12)*5/2,y+87,60,21,JADE)
+    box(r,left+(target-12)*5/2,y+88,60,3,MINT)
+    for k in 0..21 {
+        box(r,left+k.to_i32()*25/2,y+101,1,if k%5==0 { 7 } else { 4 },STEEL)
+    }
+    let here = left+pos*5/2
+    box(r,here-1,y+82,3,33,if within { MINT } else { GOLD })
+    for k in 0..7 {
+        let i=k.to_i32()
+        box(r,here-7+i,y+75+i,15-2*i,1,if within { MINT } else { GOLD })
+    }
+    button(r,mut a,ANSWER,x-114,y+146,228,48,b"Stop!",if within { MINT } else { GOLD })
+}
+
+fn recall(r: Canvas, mut a: Session, cx: i32, y: i32) {
+    let age = a.trial.age
+    let beat = (age/0.8).to_u64()
+    let waiting = age < ready_at(a.trial)
+    let names = if waiting { b"Watch" } else { b"Your turn" }
+    middle(r,cx,y+1,names,if waiting { PLUM } else { PINE },TITLE)
+    let colors: [u32;4] = [PINK,MINT,GOLD,LILAC]
+    let glyphs: [u64;4] = [HEART,TUBE,STAR,BOLT]
+    for i in 0..4 {
+        let top = y+26+(i/2).to_i32()*81
+        let left = cx-111+(i%2).to_i32()*114
+        let lit = beat>0 && beat<=5 && age%0.8<0.53 && a.trial.picks[beat-1]==i
+        let name = tag(b"Pad ",i+1,b"")
+        let hot = !waiting && zone(mut a,ANSWER+i.to_i32(),left,top,108,76,name.bytes)
+        let active = lit || (hot && a.held==ANSWER+i.to_i32())
+        let fill = if active { WHITE } else if waiting { STEEL } else { colors[i] }
+        capsule(r,left,top,108,76,fill,if lit { colors[i] } else { WHITE },if active { colors[i] } else { DUSK })
+        let size = if active { 53 } else { 39 }
+        put(r,a.art.icons[glyphs[i]],left+54-size/2,top+36-size/2,size,size)
+        let number=integer(i+1)
+        text(r,left+10,top+9,number.bytes,NAVY,LABEL)
+        if lit {
+            for j in 0..3 {
+                glint(r,left+15+j.to_i32()*38,top+63,4,AMBER)
+            }
+        }
+    }
+}
+
+fn slide_sorter(r: Canvas, mut a: Session, cx: i32, y: i32) {
+    let current = a.trial.round
+    let pick = a.trial.picks[current]
+    for i in 0..9 {
+        let x = cx-105+(i%3).to_i32()*71
+        let top = y+(i/3).to_i32()*69
+        let name = tag(b"Cell ",i+1,b"")
+        let hot = zone(mut a,ANSWER+i.to_i32(),x,top,68,66,name.bytes)
+        capsule(r,x,top,68,66,if hot { SEAFOAM } else { WHITE },WHITE,STEEL)
+        let variant = i==pick
+        let mood: u64 = if current==0 { if variant { 3 } else { 0 } }
+            else if current==1 { if variant { 2 } else { 1 } }
+            else if current==2 { if variant { 0 } else { 4 } }
+            else if current==3 { 2 } else { 0 }
+        put(r,a.art.faces[mood],x+13,top+10,43,47)
+        if current == 3 {
+            put(r,a.art.hats[if variant { 3 } else { 1 }],x+13,top+4,43,53)
+        }
+        if current == 4 {
+            put(r,a.art.hats[2],x+13,top+4,43,53)
+            if variant { put(r,a.art.hats[5],x+13,top+4,43,53) }
+        }
+    }
+}
+
+fn trial_view(r: Canvas, mut a: Session) {
+    let t = a.trial
+    let w = window(r,mut a,trial_name(t.id),PAD,368,465)
+    let y = w.y+if a.portrait { 75 } else { 54 }
+    middle(r,w.cx,y,instruction(t.id),INK,TITLE)
+    trial_progress(r,a,w.cx,y+if a.portrait { 36 } else { 22 })
+    let top = y+if a.portrait { 79 } else { 53 }
+    if t.id==0 { spin_class(r,mut a,w.cx,top) }
+    else if t.id==1 { recall(r,mut a,w.cx,top) }
+    else { slide_sorter(r,mut a,w.cx,top) }
+    let hint = if t.round > 0 && t.step<0.4 { if t.answers[t.round-1]==1 { b"Nice!" } else { b"Miss!" } }
+        else if a.portrait { b"3 wins to pass" }
+        else if t.id==0 { b"Space or click to stop" }
+        else if t.id==1 { b"Use 1 to 4 or tap the pads" }
+        else { b"Use 1 to 9 or tap a cell" }
+    middle(r,w.cx,w.bottom-if a.portrait { 55 } else { 35 },hint,MID,BOLD)
+}
+
+fn outcome(r: Canvas, mut a: Session) {
+    let won = a.trial.score>=3
+    let perfect = a.trial.score==5
+    let w = window(r,mut a,trial_name(a.trial.id),PAD,305,392)
+    let y = w.y+if a.portrait { 67 } else { 53 }
+    let icon = if perfect { TROPHY } else if won { STAR } else { TUBE }
+    put(r,a.art.icons[icon],w.cx-29,y,58,58)
+    trial_progress(r,a,w.cx,y+67)
+    let phrase = if perfect { b"Perfect! Double pay." } else if won { b"Science wins!" } else { b"Inconclusive." }
+    middle(r,w.cx,y+103,phrase,if won { PINE } else { RUBY },LARGE)
+    let points = amount(b"+",a.trial.payout,b" drops")
+    middle(r,w.cx,y+139,points.bytes,INK,TITLE)
+    let line = if perfect { b"Reviewer 2 is going to hate this." } else if won { b"Enough evidence for a press release." } else { b"We paid you for the interesting data." }
+    fit(r,w.cx,y+if a.portrait { 186 } else { 164 },w.w-30,line,MID,BODY,true)
+    button(r,mut a,CONTINUE,w.cx-100,w.bottom-if a.portrait { 65 } else { 54 },200,40,b"Back to the lab",MINT)
+}

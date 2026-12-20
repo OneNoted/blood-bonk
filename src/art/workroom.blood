@@ -1,0 +1,390 @@
+namespace bonk
+
+const SEA: u32 = 0x507491
+const TILE: u32 = 0xa2cedc
+const TILE_LIT: u32 = 0xc7e9ef
+const DETAIL: u32 = 0x425576
+const SHADE: u32 = 0x739ab8
+const SHELL: u32 = 0xe7f5f8
+
+fn vent(r: Canvas, x: i32, y: i32, n: i32) {
+    for k in 0..n {
+        let q = x + k.to_i32() * 4
+        box(r, q+1, y+1, 2, 6, FROST)
+        box(r, q, y, 2, 6, DETAIL)
+    }
+}
+
+fn conduit(r: Canvas, x: i32, bottom: i32) {
+    box(r, x, 0, 11, bottom, SEA)
+    box(r, x+1, 0, 8, bottom, SHADE)
+    box(r, x+2, 0, 5, bottom, TILE)
+    box(r, x+3, 0, 2, bottom, SHELL)
+    for k in 0..3 {
+        let y = 16 + k.to_i32() * 40
+        rect(r, x-2, y, 15, 8, SEA)
+        box(r, x, y+1, 11, 4, SHADE)
+        box(r, x+1, y+1, 6, 4, TILE)
+        box(r, x, y+1, 11, 1, TILE_LIT)
+        box(r, x+2, y+2, 3, 3, SHELL)
+    }
+}
+
+fn cable(r: Canvas, x: i32, y: i32, length: i32, depth: i32, c: u32) {
+    let last = y
+    for i in 0..length+1 {
+        let t = i.to_f64() / length.to_f64()
+        let next = y + rounded(4.0 * depth.to_f64() * t * (1.0-t))
+        let q = x + i.to_i32()
+        box(r, q, smaller(last, next), 2, larger(next, last) - smaller(next, last) + 2, c)
+        last = next
+    }
+}
+
+fn chamber(r: Canvas) {
+    box(r, 0, 0, 360, 188, 0x8db6cd)
+    for j in 0..5 {
+        for i in 0..11 {
+            let x = -17 + i.to_i32()*36
+            let y = -10 + j.to_i32()*32
+            box(r, x, y, 35, 31, if i % 3 == 0 { 0xa2c8d8 } else { TILE })
+            box(r, x+1, y, 34, 1, TILE_LIT)
+            box(r, x+1, y, 1, 30, TILE_LIT)
+        }
+    }
+    conduit(r, 2, 132)
+    conduit(r, 83, 132)
+    conduit(r, 265, 132)
+    conduit(r, 350, 132)
+    for side in 0..2 {
+        let x = if side == 0 { 67 } else { 278 }
+        box(r, x, 0, 13, 133, SHADE)
+        box(r, x+2, 0, 9, 133, TILE)
+        box(r, x+3, 0, 3, 133, TILE_LIT)
+    }
+    box(r, 97, 0, 166, 152, SEA)
+    box(r, 99, 0, 162, 150, SHADE)
+    box(r, 102, 0, 156, 149, 0x82bdcc)
+    box(r, 104, 0, 152, 145, 0xa2dce1)
+    for j in 0..142 {
+        let y = j.to_i32()
+        let inset = larger(0, 16 - y/4)
+        let x = 104 + inset
+        let w = 152 - inset*2
+        let color: u32 = if y < 15 { 0x81b4c6 } else if y < 28 { 0xa2d5dd }
+            else if y < 48 { 0xade1e6 } else if y < 72 { 0xb9e8e9 } else { 0xc6f0ed }
+        box(r, x, y, w, 1, color)
+        if y >= 16 {
+            let a = 183 - y*3/4
+            if a >= x { box(r, a, y, 3, 1, 0xc9f0ed) }
+            if a + 8 >= x { box(r, a + 8, y, 15, 1, 0xc9f0ed) }
+            let b = 291 - y*3/4
+            if b + 7 <= 256 { box(r, b, y, 7, 1, 0xd7f4ed) }
+        }
+    }
+    for i in 0..5 {
+        let y = 20 + i.to_i32()*26
+        box(r, 104, y, 152, 1, 0x98cbd6)
+        box(r, 104, y+1, 152, 1, 0xc8eeeb)
+        box(r, 106, y, 6, 2, SHADE)
+        box(r, 248, y, 6, 2, SHADE)
+        let points_x: [i32;5] = [128,154,180,206,232]
+        for k_x in 0..points_x.len {
+            let x = points_x[k_x]
+            box(r, x, y, 1, 24, 0xa6d7dc)
+            pixel(r, x, y, SHELL)
+        }
+    }
+    for k in 0..23 {
+        let y = 12+k.to_i32()*5
+        let w = if k % 4 == 0 { 6 } else { 3 }
+        box(r, 104, y, w, 1, SHADE)
+        box(r, 256-w, y, w, 1, SHADE)
+    }
+    box(r, 98, 129, 165, 21, SHADE)
+    box(r, 101, 130, 159, 6, TILE_LIT)
+    box(r, 101, 132, 159, 7, TILE)
+    box(r, 100, 139, 160, 1, SEA)
+    cable(r, -8, -9, 98, 32, DETAIL)
+    cable(r, 28, -10, 78, 40, SEA)
+    cable(r, 248, -10, 80, 36, SEA)
+    cable(r, 255, -12, 118, 30, DETAIL)
+    box(r, 0, 0, 360, 6, DETAIL)
+    box(r, 0, 1, 360, 3, SHADE)
+    let points_x: [i32;4] = [9,71,271,336]
+    for k_x in 0..points_x.len {
+        let x = points_x[k_x]
+        rect(r, x, -3, 15, 13, SEA)
+        rect(r, x+1, -3, 13, 11, TILE)
+        box(r, x+2, 1, 11, 3, SHADE)
+    }
+    soft(r, 92, -6, 176, 21, SEA)
+    rect(r, 94, -4, 172, 16, SHADE)
+    rect(r, 96, -4, 168, 13, TILE)
+    let points_x: [i32;2] = [102,190]
+    for k_x in 0..points_x.len {
+        let x = points_x[k_x]
+        rect(r, x, 0, 68, 11, SEA)
+        rect(r, x+2, 2, 64, 10, ICE)
+        rect(r, x+3, 3, 62, 7, 0xf3fffa)
+        box(r, x+4, 4, 60, 3, 0xffffff)
+    }
+    box(r, 174, 0, 12, 12, SEA)
+    box(r, 176, 1, 8, 8, SHADE)
+    box(r, 177, 2, 6, 3, TILE)
+}
+
+fn heart_monitor(r: Canvas) {
+    box(r, 31, 22, 24, 11, SEA)
+    box(r, 35, 24, 16, 8, DETAIL)
+    soft(r, 8, 34, 71, 52, SHADE)
+    soft(r, 5, 29, 71, 52, DETAIL)
+    rect(r, 7, 31, 67, 48, SHADE)
+    rect(r, 7, 31, 65, 45, FROST)
+    box(r, 10, 31, 59, 2, SHELL)
+    soft(r, 10, 34, 59, 34, SEA)
+    rect(r, 11, 35, 57, 32, INK)
+    rect(r, 13, 37, 53, 28, 0x204153)
+    for i in 0..8 { box(r, 15+i.to_i32()*7, 37, 1, 28, 0x295363) }
+    for j in 0..4 { box(r, 13, 39+j.to_i32()*7, 53, 1, 0x295363) }
+    let colors: [u32;2] = [POPPY, PINK]
+    decal(r, 16, 39, 1, colors, PULSE_ICON)
+    box(r, 25, 40, 10, 1, 0x6daaa6)
+    box(r, 25, 42, 6, 1, 0x6daaa6)
+    for i in 0..4 {
+        box(r, 53+i.to_i32()*3, 42-i.to_i32(), 2, 2+i.to_i32(), 0x6daaa6)
+    }
+    for i in 0..6 { box(r, 13+i.to_i32()*4, 70, 2, 4, SEA) }
+    rect(r, 50, 70, 9, 4, DETAIL)
+    rect(r, 51, 70, 7, 3, MINT)
+    rect(r, 62, 69, 6, 6, DETAIL)
+    rect(r, 63, 70, 4, 4, STEEL)
+    pixel(r, 63, 70, WHITE)
+    box(r, 20, 81, 3, 10, DETAIL)
+    cable(r, 20, 90, 34, 8, DETAIL)
+    box(r, 54, 81, 3, 10, DETAIL)
+}
+
+fn pulse(r: Canvas, x: i32, y: i32, c: u32) {
+    let offsets: [i32;26] = [0,0,9,0,12,-3,15,0,20,0,22,4,25,-10,28,8,31,0,35,0,38,-3,41,0,47,0]
+    paint(r, c)
+    for i in 0..(offsets.len/2-1) {
+        let n = i*2
+        line(r, x+offsets[n], y+offsets[n+1], x+offsets[n+2], y+offsets[n+3], c)
+        line(r, x+offsets[n], y+offsets[n+1]+1, x+offsets[n+2], y+offsets[n+3]+1, c)
+    }
+}
+
+fn donation_bag(r: Canvas) {
+    box(r, 326, 16, 5, 126, DETAIL)
+    box(r, 327, 16, 2, 126, FROST)
+    rect(r, 298, 14, 33, 5, DETAIL)
+    box(r, 300, 15, 29, 2, FROST)
+    rect(r, 301, 15, 4, 10, DETAIL)
+    box(r, 302, 16, 1, 7, WHITE)
+    soft(r, 284, 28, 41, 54, SHADE)
+    soft(r, 281, 24, 41, 54, DETAIL)
+    rect(r, 283, 26, 37, 50, TILE_LIT)
+    rect(r, 284, 27, 35, 46, SHELL)
+    rect(r, 298, 27, 8, 3, SHADE)
+    box(r, 285, 31, 33, 1, SHADE)
+    rect(r, 286, 34, 31, 39, TILE)
+    rect(r, 286, 42, 31, 31, 0xbc3158)
+    rect(r, 287, 40, 29, 29, 0xe84a66)
+    box(r, 288, 41, 27, 2, 0xff7c7b)
+    box(r, 288, 36, 2, 22, 0xffebdf)
+    box(r, 288, 60, 2, 4, PINK)
+    for j in 0..6 { box(r, 312, 44 + j.to_i32()*4, 4, 1, 0xffb3ac) }
+    rect(r, 292, 46, 18, 19, RUBY)
+    rect(r, 292, 45, 18, 19, WHITE)
+    box(r, 299, 48, 4, 11, RED)
+    box(r, 295, 52, 12, 4, RED)
+    box(r, 296, 61, 10, 1, ALLOY)
+    let points_x: [i32;2] = [291,305]
+    for k_x in 0..points_x.len {
+        let x = points_x[k_x]
+        rect(r, x, 75, 7, 8, DETAIL)
+        box(r, x+1, 76, 5, 5, FROST)
+        box(r, x+1, 78, 4, 1, STEEL)
+    }
+    box(r, 307, 83, 3, 5, DETAIL)
+    rect(r, 304, 87, 9, 16, SEA)
+    rect(r, 305, 88, 7, 14, SHELL)
+    box(r, 306, 97, 5, 4, RED)
+    box(r, 307, 102, 3, 11, DETAIL)
+    cable(r, 307, 112, 33, 13, DETAIL)
+    box(r, 340, 92, 3, 22, DETAIL)
+    box(r, 340, 92, 21, 3, DETAIL)
+    box(r, 321, 135, 16, 6, DETAIL)
+}
+
+fn bench(r: Canvas, x: i32) {
+    box(r, x, 134, 116, 55, DETAIL)
+    box(r, x+2, 141, 112, 48, 0x7885ae)
+    box(r, x+4, 144, 107, 40, 0x9caad0)
+    for i in 0..3 {
+        let q = x + 5 + i.to_i32()*35
+        box(r, q, 146, 33, 27, DETAIL)
+        box(r, q+1, 147, 31, 24, 0x8394bb)
+        box(r, q+1, 147, 30, 21, ALLOY)
+        box(r, q+2, 147, 28, 2, FROST)
+        rect(r, q+8, 151, 17, 5, DETAIL)
+        box(r, q+10, 152, 13, 1, SHADE)
+        box(r, q+10, 155, 13, 1, STEEL)
+        box(r, q, 175, 33, 11, DETAIL)
+        box(r, q+1, 176, 31, 9, STEEL)
+        box(r, q+2, 176, 29, 2, ALLOY)
+    }
+    rect(r, x-4, 131, 123, 11, INK)
+    rect(r, x-3, 132, 121, 8, SEA)
+    box(r, x-2, 131, 119, 5, FROST)
+    box(r, x-2, 131, 119, 2, WHITE)
+    box(r, x-1, 136, 117, 2, SHADE)
+}
+
+fn flask(r: Canvas, x: i32, y: i32, fluid: u32, top: u32) {
+    rect(r, x-5, y, 11, 14, DETAIL)
+    box(r, x-3, y, 7, 13, ICE)
+    for i in 0..15 {
+        let j = i.to_i32()
+        let w = 5 + j*2/3
+        box(r, x-w, y+11+j, w*2+1, 1, DETAIL)
+        box(r, x-w+2, y+11+j, w*2-3, 1, if j < 5 { TILE_LIT } else { fluid })
+    }
+    rect(r, x-14, y+24, 29, 5, DETAIL)
+    box(r, x-12, y+24, 25, 3, TILE_LIT)
+    box(r, x-11, y+24, 23, 2, fluid)
+    box(r, x-6, y+16, 13, 2, top)
+    box(r, x-2, y+3, 2, 11, WHITE)
+    line(r, x-4, y+15, x-10, y+24, WHITE)
+    line(r, x-3, y+15, x-9, y+24, WHITE)
+    box(r, x+2, y+21, 3, 2, top)
+    pixel(r, x-2, y+23, WHITE)
+    rect(r, x-7, y, 15, 5, DETAIL)
+    box(r, x-5, y+1, 11, 2, SHELL)
+}
+
+fn rack(r: Canvas, x: i32, y: i32) {
+    let colors: [u32;4] = [RED, LAGOON, VIOLET, GOLD]
+    for i in 0..4 {
+        let q = x+5+i.to_i32()*11
+        rect(r, q, y+2, 8, 27, DETAIL)
+        rect(r, q+1, y+3, 6, 24, ICE)
+        rect(r, q+1, y+8+i.to_i32()*2, 6, 18-i.to_i32()*2, colors[i])
+        box(r, q+2, y+5, 1, 14, WHITE)
+        rect(r, q-1, y, 10, 4, DETAIL)
+        box(r, q, y+1, 8, 2, SHELL)
+    }
+    let points_a: [i32;2] = [x, x+47]
+    for k_a in 0..points_a.len {
+        let a = points_a[k_a]
+        box(r, a, y+13, 4, 18, DETAIL)
+        box(r, a+1, y+14, 2, 15, STEEL)
+    }
+    let points_b: [i32;2] = [y+12, y+28]
+    for k_b in 0..points_b.len {
+        let b = points_b[k_b]
+        rect(r, x-1, b, 53, 5, DETAIL)
+        box(r, x+1, b+1, 49, 2, ALLOY)
+        box(r, x+1, b+1, 49, 1, WHITE)
+    }
+}
+
+fn scope(r: Canvas, x: i32, y: i32) {
+    oval(r, x+21, y+23, 14, 18, DETAIL)
+    oval(r, x+21, y+22, 12, 16, STEEL)
+    oval(r, x+19, y+22, 11, 15, FROST)
+    oval(r, x+17, y+22, 9, 11, SEA)
+    box(r, x, y+19, 21, 13, TILE)
+    box(r, x+3, y+30, 22, 4, NAVY)
+    box(r, x+4, y+29, 20, 2, FROST)
+    box(r, x+12, y+28, 5, 1, RED)
+    rect(r, x+17, y+31, 10, 13, DETAIL)
+    box(r, x+19, y+33, 6, 11, ALLOY)
+    for i in 0..21 {
+        let j = i.to_i32()
+        let a = x+19 - j*2/3
+        box(r, a, y+j, 12, 1, NAVY)
+        if j>4 && j<18 {
+            box(r, a+2, y+j, 8, 1, STEEL)
+            box(r, a+3, y+j, 4, 1, WHITE)
+        }
+    }
+    rect(r, x+7, y+18, 8, 6, NAVY)
+    box(r, x+8, y+22, 5, 2, ICE)
+    oval(r, x+23, y+14, 6, 6, NAVY)
+    oval(r, x+23, y+14, 4, 4, SHADE)
+    rect(r, x+21, y+11, 4, 4, ICE)
+    rect(r, x+1, y+40, 36, 7, DETAIL)
+    rect(r, x+3, y+40, 32, 5, STEEL)
+    box(r, x+4, y+40, 29, 2, FROST)
+    box(r, x+26, y+42, 5, 2, RED)
+}
+
+fn platform(r: Canvas) {
+    box(r, 0, 145, 360, 43, 0x8295b8)
+    for i in 0..10 {
+        let x = i.to_i32()*45
+        line(r, x, 145, x + (x-180)/2, 185, SEA)
+    }
+    let points_y: [i32;3] = [153,168,185]
+    for k_y in 0..points_y.len {
+        let y = points_y[k_y]
+        box(r, 0, y, 360, 1, SEA)
+    }
+    bench(r, -16)
+    bench(r, 260)
+    oval(r, 180, 171, 106, 16, 0x5c7098)
+    oval(r, 180, 169, 96, 16, INK)
+    box(r, 84, 150, 193, 19, INK)
+    oval(r, 180, 167, 94, 15, NAVY)
+    box(r, 86, 150, 189, 17, NAVY)
+    oval(r, 180, 163, 94, 16, STEEL)
+    box(r, 86, 150, 189, 14, STEEL)
+    for i in 0..9 {
+        let x = 90 + i.to_i32()*21
+        let dy = 8 - (i.to_i32()-4)*(i.to_i32()-4)/2
+        box(r, x, 151+dy, 13, 10, DUSK)
+        box(r, x+13, 151+dy, 3, 10, FROST)
+    }
+    oval(r, 180, 157, 94, 16, NAVY)
+    oval(r, 180, 155, 94, 16, LAGOON)
+    box(r, 86, 151, 189, 5, LAGOON)
+    oval(r, 180, 152, 95, 16, INK)
+    oval(r, 180, 149, 96, 17, INK)
+    oval(r, 180, 149, 93, 15, FROST)
+    oval(r, 180, 149, 84, 13, STEEL)
+    oval(r, 180, 148, 79, 12, DETAIL)
+    oval(r, 180, 148, 74, 11, LAGOON)
+    oval(r, 180, 148, 70, 10, ICE)
+    oval(r, 180, 148, 64, 9, 0xe1fff7)
+    let points_x: [i32;6] = [110,122,134,225,237,249]
+    for k_x in 0..points_x.len {
+        let x = points_x[k_x]
+        let dy = 4 - ((x-180)*(x-180)/1200)
+        box(r, x, 170+dy, 5, 2, NAVY)
+    }
+    soft(r, 151, 166, 59, 16, INK)
+    rect(r, 153, 168, 55, 12, NAVY)
+    for i in 0..5 {
+        let x = 158+i.to_i32()*10
+        rect(r, x, 171, 6, 6, NIGHT)
+        box(r, x+1, 172, 4, 3, JADE)
+    }
+}
+
+fn workroom(sheet: Canvas) -> Tile {
+    let tex = texture(sheet, 360, 188)
+    let r = target(sheet, tex)
+    chamber(r)
+    heart_monitor(r)
+    donation_bag(r)
+    platform(r)
+    rack(r, 2, 99)
+    flask(r, 76, 103, 0x8761bd, LILAC)
+    scope(r, 258, 85)
+    flask(r, 344, 103, 0x279e91, MINT)
+    tex
+}
+
+const PULSE_ICON: Picture = picture([".00.00.","0100000","0000000",".00000.","..000..","...0..."])

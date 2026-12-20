@@ -1,0 +1,207 @@
+namespace bonk
+
+const RECIPES: u64 = 20
+
+struct Flavor {
+    name: [u8]
+    taste: [u8]
+    hint: [u8]
+    formula: [u64;3]
+    tint: u32
+    seconds: f64
+}
+
+const MENU: [Flavor;RECIPES] = [
+    Flavor {name:b"Founder fuel",taste:b"Bonks x3",formula:[0,0,0],tint:0xd98b5b,seconds:100.0,
+        hint:b"Your hands have started a second shift."},
+    Flavor {name:b"Cloud credits",taste:b"Gear costs 20% less",formula:[0,0,1],tint:0xd8a375,seconds:180.0,
+        hint:b"Frosted the decimal point right off the invoice."},
+    Flavor {name:b"Hairline IPO",taste:b"Rush +5s and a wig",formula:[0,0,2],tint:0xc46b3b,seconds:240.0,
+        hint:b"Please return the comb when you're finished."},
+    Flavor {name:b"Boba Valley",taste:b"Pods refill x6",formula:[0,0,3],tint:0xcc95eb,seconds:150.0,
+        hint:b"Those bubbles are very excited to meet you."},
+    Flavor {name:b"996 special",taste:b"All gear x2",formula:[0,1,1],tint:0xc0956b,seconds:180.0,
+        hint:b"Today the interns can afford guacamole."},
+    Flavor {name:b"Open Cola",taste:b"All output x1.5",formula:[0,1,2],tint:0xa65361,seconds:240.0,
+        hint:b"Someone has already forked your drink."},
+    Flavor {name:b"Gold drip",taste:b"Gold visits every 12s",formula:[0,1,3],tint:0xf9be33,seconds:120.0,
+        hint:b"Somebody left the shiny tap running."},
+    Flavor {name:b"Split shot",taste:b"Bonks add 10% of output",formula:[0,2,2],tint:0xf57884,seconds:120.0,
+        hint:b"Globert hired two body doubles. They fit in his pocket."},
+    Flavor {name:b"Leech latte",taste:b"VC leeches x20",formula:[0,2,3],tint:0xab8adb,seconds:180.0,
+        hint:b"It's mostly foam and the promise of a promotion."},
+    Flavor {name:b"Hyperpop",taste:b"Rush in 8 bonks",formula:[0,3,3],tint:0xf580d1,seconds:140.0,
+        hint:b"To open this can simply think about it."},
+    Flavor {name:b"Eval on ice",taste:b"Trials ready, prizes x3",formula:[1,1,1],tint:0x52d4fa,seconds:200.0,
+        hint:b"All the answers are on the tip of your tongue."},
+    Flavor {name:b"Waymo boost",taste:b"Keith travels x12",formula:[1,1,2],tint:0xf07199,seconds:300.0,
+        hint:b"The bus has skis. Keith has no idea how to use them."},
+    Flavor {name:b"Type Oolong",taste:b"Gold pays x5",formula:[1,1,3],tint:0xff9f51,seconds:240.0,
+        hint:b"A rare infusion. Served with a little type error."},
+    Flavor {name:b"Plasma float",taste:b"Instant 90s Rush",formula:[1,2,2],tint:0xf93669,seconds:90.0,
+        hint:b"Your resting heart rate is now a phone number."},
+    Flavor {name:b"Glitch slush",taste:b"Every 7th bonk pays x11",formula:[1,2,3],tint:0x8c65c7,seconds:110.0,
+        hint:b"We rewrote purple. Things got a bit purple."},
+    Flavor {name:b"Eleven pours",taste:b"Rush lasts 11s longer",formula:[1,3,3],tint:0x49d5b9,seconds:210.0,
+        hint:b"The voice in your head has ten backing vocalists."},
+    Flavor {name:b"Liquid exit",taste:b"Bank 2 minutes of output",formula:[2,2,2],tint:0xde204c,seconds:0.0,
+        hint:b"We took a little time out of the freezer for you."},
+    Flavor {name:b"GPU juice",taste:b"Rush multiplier +3",formula:[2,2,3],tint:0xff712e,seconds:150.0,
+        hint:b"The safety goggles are sweating."},
+    Flavor {name:b"Infinite context",taste:b"Bonks extend Rush by 0.2s",formula:[2,3,3],tint:0xfd9073,seconds:200.0,
+        hint:b"Don't put the lid back on."},
+    Flavor {name:b"GPUs in heaven",taste:b"6 pods and a gold visitor",formula:[3,3,3],tint:0xb8a5ff,seconds:0.0,
+        hint:b"The clouds have split open. It's raining friends."},
+]
+
+struct Fountain {
+    found: [bool;RECIPES] = [false;RECIPES]
+    stock: f64 = 2.0
+    drink: u64 = 0
+    last: u64 = RECIPES
+    timer: f64 = 0.0
+    served: u64 = 0
+}
+
+struct Shaker {
+    taps: [u64;3] = [0;3]
+    size: u64 = 0
+    poured: f64 = -3.0
+    cheer: f64 = -4.0
+    fresh: bool = false
+    redo: bool = false
+}
+
+fn valid_pop(f: Fountain) -> bool {
+    if !valid_number(f.timer) || f.drink>=RECIPES || f.last>RECIPES || f.served>1000000000 { return false }
+    if f.timer>MENU[f.drink].seconds || (f.timer>0.0 && !f.found[f.drink]) { return false }
+    valid_number(f.stock) && f.stock<=3.0
+}
+
+fn menu_index(input: [u64]) -> u64 {
+    let count: [u64;4] = [0;4]
+    for k in 0..input.len {
+        if input[k]>=4 { return RECIPES }
+        count[input[k]] += 1
+    }
+    for i in 0..RECIPES {
+        let c = count
+        let hit = true
+        for j in 0..3 {
+            let at = MENU[i].formula[j]
+            if c[at]==0 { hit = false; break }
+            c[at] -= 1
+        }
+        if hit { return i }
+    }
+    RECIPES
+}
+
+fn drinking(a: Session, id: u64) -> bool { a.fountain.timer>0.0 && a.fountain.drink==id }
+
+fn bottle_bonus(mut p: Power, f: Fountain, l: Lab) {
+    if f.timer<=0.0 { return }
+    let kind = f.drink
+    if kind==0 { p.tap *= 3.0 }
+    if kind==1 { p.discount *= 0.8 }
+    if kind==2 { p.rush_length += 5.0 }
+    if kind==4 || kind==5 {
+        let factor = if kind==4 { 2.0 } else { 1.5 }
+        for i in 0..STATIONS { p.each[i] *= factor }
+        p.rate *= factor
+        if kind==5 { p.tap *= factor }
+    }
+    if kind==7 { p.tap += p.rate*0.1 }
+    if kind==8 {
+        p.rate += p.each[1]*l.owned[1].to_f64()*19.0
+        p.each[1] *= 20.0
+    }
+    if kind==9 { p.target = 8 }
+    if kind==10 { p.arcade = 3.0 }
+    if kind==12 { p.gold = 5.0 }
+    if kind==15 { p.rush_length += 11.0 }
+    if kind==17 { p.rush_factor += 3.0 }
+}
+
+fn credits(a: Session) -> u64 { a.fountain.stock.to_u64()+a.circus.tickets }
+
+fn dispense(mut a: Session, id: u64) {
+    if id>=RECIPES || credits(a)==0 { return }
+    if a.fountain.stock>=1.0 { a.fountain.stock -= 1.0 } else { a.circus.tickets -= 1 }
+    a.shaker.fresh = !a.fountain.found[id]
+    a.fountain.found[id] = true
+    a.fountain.served += 1
+    a.fountain.last = id
+    a.shaker = Shaker { cheer:a.age, fresh:a.shaker.fresh }
+    let duration = MENU[id].seconds
+    if duration>0.0 {
+        a.fountain.drink = id
+        a.fountain.timer = duration
+    }
+    if id==2 { a.circus.last = a.lab.rushes }
+    if id==6 { a.lab.next_visit = 1.0 }
+    if id==10 { a.lab.rest = [0.0;TRIALS] }
+    if id==13 {
+        a.lab.rush = hi(90.0,a.lab.rush)
+        a.lab.rushes += 1
+        a.lab.shift_rushes += 1
+        track_task(mut a,.Rush,1)
+    }
+    if id==16 {
+        let v = (hi(a.p.rate,0.2*a.p.tap)*120.0).ceil()
+        earn(mut a.lab,v)
+        pop(mut a,v,true)
+    }
+    if id==19 {
+        pod_bonus(mut a.dish,6.0)
+        if a.lab.visitor<=0.0 { a.lab.next_visit = 0.0; let _ = visit(mut a.lab,0.0) }
+        a.lab.visitor = 12.0
+    }
+    refresh(mut a)
+    speak(mut a,MENU[id].hint)
+    sound(mut a,if a.shaker.fresh { 8 } else { 4 })
+}
+
+fn pass_time(mut a: Session, elapsed: f64, away: bool) -> f64 {
+    if elapsed<=0.0 { return 0.0 }
+    a.fountain.stock = lo(3.0,a.fountain.stock+elapsed/420.0)
+    let boosted = lo(a.fountain.timer,elapsed)
+    let travel = if drinking(a,11) { boosted*11.0 } else { 0.0 }
+    if travel>0.0 { check_bus(mut a,travel,true) }
+    check_bus(mut a,elapsed,false)
+    wait_pods(mut a.dish,elapsed+if drinking(a,3) { boosted*5.0 } else { 0.0 })
+    let profit = 0.0
+    let offline = a.lab.offline
+    a.experiments.printing = hi(0.0,a.experiments.printing-elapsed)
+    if boosted>0.0 {
+        fade_agi(mut a,boosted,away)
+        if away { profit += return_to_lab(mut a.lab,a.p,boosted) }
+        else { advance(mut a.lab,a.p,boosted) }
+        a.fountain.timer -= boosted
+        if a.fountain.timer<=0.0 { refresh(mut a) }
+    }
+    if elapsed>boosted {
+        let normal = elapsed-boosted
+        fade_agi(mut a,normal,away)
+        if away {
+            let p = a.p
+            p.away_limit = hi(0.0,p.away_limit-boosted)
+            profit += return_to_lab(mut a.lab,p,normal)
+        } else { advance(mut a.lab,a.p,normal) }
+    }
+    if away { a.lab.offline-offline } else { profit }
+}
+
+test "all sixty four ingredient orders map to exactly twenty recipes" {
+    let seen: [bool;RECIPES] = [false;RECIPES]
+    for one in 0..4 {
+        for two in 0..4 {
+            for three in 0..4 {
+                let code = menu_index([one,two,three])
+                assert code<RECIPES && code==menu_index([three,two,one])
+                seen[code] = true
+            }
+        }
+    }
+    assert count(seen)==20
+}

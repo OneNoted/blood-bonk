@@ -1,0 +1,42 @@
+namespace bonk
+
+fn show_panel(r: Canvas, mut a: Session) {
+    if a.screen == .Floor { return }
+    dim(r)
+    a.used = 0
+    a.checksum = 0
+    match a.screen {
+        .Inbox => {},
+        .Profile => profile_view(r,mut a),
+        .Avatar => avatar_view(r,mut a),
+        .Switch => switch_view(r,mut a),
+        .Conflict => conflict_view(r,mut a),
+        .Choir => choir_view(r,mut a),
+        .Soda => soda_view(r,mut a),
+        .Menu => menu_view(r,mut a),
+        .Trip => trip_view(r,mut a),
+        .Map => map_view(r,mut a),
+        .Pals => pals_view(r,mut a),
+        .Guide => guide_view(r,mut a),
+        .Record => record_view(r,mut a),
+        .Samples => reports_view(r,mut a),
+        .Archive => archive_view(r,mut a),
+        .Medals => medal_view(r,mut a),
+        .Closet => closet_view(r,mut a),
+        .Projects => projects_view(r,mut a),
+        .Playing => trial_view(r,mut a),
+        .Result => outcome(r,mut a),
+        .League => league_view(r,mut a),
+        .Publish => publish_view(r,mut a),
+        .Grants => grant_view(r,mut a),
+        .Confirm => confirmation(r,mut a),
+        .Restart => confirmation(r,mut a),
+        .Import => confirmation(r,mut a),
+        .Settings => settings_view(r,mut a),
+        .Instructions => help_view(r,mut a),
+        .Away => news_view(r,mut a),
+        .Filed => news_view(r,mut a),
+        .Finale => news_view(r,mut a),
+        .Floor => {},
+    }
+}
