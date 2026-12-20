@@ -13,7 +13,7 @@
   &nbsp; · &nbsp; <a href="docs/development.md">Under the microscope</a>
 </p>
 
-You run a blood lab in San Francisco. You have one drop. His name is **Globert**.
+Blood Bonk! is a multiplayer incremental game about running a tiny blood lab in San Francisco. Your starting capital is one drop named **Globert**.
 
 Bonk him. You now have two drops. Put “100% organic growth” in the pitch deck.
 
@@ -41,11 +41,17 @@ Your first investor, Keith, offers a pint of runway for 7% of all future blood. 
   **Interns ×3**
 </details>
 
+## Lab results
+
+[GitHub’s blood test](https://api.github.com/repos/OneNoted/blood-bonk/languages) came back **JavaScript**. We’ve asked for a second opinion.
+
+The language bar skips `.blood` files. The [game](src/game), [pixel art](src/art), [UI](src/ui) and [multiplayer rules](src/online) are all written in [Blood](https://github.com/anomalyco/blood). [Transfusion](https://github.com/AfkaraLP/transfusion) compiles them to WebAssembly. JavaScript connects the modules to the browser and Cloudflare.
+
+Even [the picture at the top](src/art/cover.blood) is written in Blood.
+
 ## Run your own lab
 
-Blood Bonk! is a multiplayer incremental game written in [Blood](https://github.com/anomalyco/blood). [Transfusion](https://github.com/AfkaraLP/transfusion) compiles both the game and its multiplayer rules to WebAssembly.
-
-With Git, Make, Rust, Cargo and Node.js 22+ with npm installed, run
+You’ll need Git, GNU Make, Rust with Cargo, and Node.js 22+ with npm.
 
 ```sh
 git clone https://github.com/OneNoted/blood-bonk.git
@@ -54,5 +60,3 @@ make dev
 ```
 
 Open [localhost:8787](http://localhost:8787/). The first build fetches the compiler. Local play works without a Cloudflare account.
-
-Even [the picture at the top](src/art/cover.blood) is written in Blood.
