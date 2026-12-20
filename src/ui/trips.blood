@@ -194,3 +194,23 @@ fn map_view(r: Canvas, mut a: Session) {
     right(r,x+width-4,bottom-21,if in_transit { b"Trip in progress" } else { b"Pick a stop" },PINE,BOLD)
     button(r,mut a,TRAVEL_BACK,x,bottom,width,if mobile { 46 } else { 32 },b"Back to Keith",MINT)
 }
+
+const TRIP_STATUS: i32 = 930
+
+fn active_trip(r: Canvas, mut a: Session, x: i32, y: i32) {
+    if a.trip.phase!=1 && a.trip.phase!=2 { return }
+    let arrived = a.trip.phase==2
+    let label = if arrived { b"Pick up Keith's souvenir" } else { b"Check Keith's field trip" }
+    let hot = zone(mut a,TRIP_STATUS,x-1,y,60,51,label)
+    let shade = if arrived { GOLD } else if hot { NAVY } else { NIGHT }
+    soft(r,x,y,57,51,shade)
+    let screen = target(r,a.art.road)
+    box(screen,0,0,screen.w,screen.h,shade)
+    coach(screen,a.art,17,4,time(a),!arrived && a.prefs.motion)
+    for row in 0..25 {
+        let line = Tile {base:a.art.road.base+(row.to_i32()*54/25)*a.art.road.w,w:108,h:1}
+        put(r,line,x+1,y+4+row.to_i32(),55,1)
+    }
+    let status = if arrived { joined(b"Collect",b"") } else { clock(a.trip.remaining) }
+    fit(r,x+29,y+32,52,status.bytes,if arrived { INK } else { MINT },BOLD,true)
+}

@@ -16,7 +16,7 @@ struct Record {
     trip: Journey = Journey {}
     fountain: Fountain = Fountain {}
     tape: Tape = Tape {}
-    dubs: Dubs = Dubs {}
+    legacy: LegacyRewards = LegacyRewards {}
     experiments: Experiments = Experiments {}
 }
 
@@ -25,7 +25,7 @@ fn valid_number(v: f64) -> bool { v >= 0.0 && v <= 1.0e120 }
 fn valid(file: Record) -> bool {
     if file.magic != MAGIC || (file.version > SAVE_VERSION || file.version == 0) || !valid_number(file.time) { return false }
     if file.version>=3 && (!legitimate(file.dish) || !travel_valid(file.trip) || !valid_pop(file.fountain) || !valid_tape(file.tape)) { return false }
-    if file.version>=4 && (!valid_dubs(file.dubs) || !valid_experiments(file.experiments)) { return false }
+    if file.version>=4 && (!valid_legacy(file.legacy) || !valid_experiments(file.experiments)) { return false }
     let l = file.lab
     if !valid_number(l.drops) || !valid_number(l.run) || !valid_number(l.lifetime) { return false }
     if !valid_number(l.peak) || !valid_number(l.offline) || !valid_number(l.playtime) { return false }
@@ -71,8 +71,7 @@ fn resume(mut a: Session, file: Record, time: f64, import: bool) -> bool {
     a.circus = if file.version>=2 { file.circus } else { Carnival {} }
     a.shaker = Shaker {}
     a.deck = Deck {}
-    a.dubs = if file.version>=4 { file.dubs } else { Dubs {} }
-    a.booth = Booth {}
+    a.legacy = if file.version>=4 { file.legacy } else { LegacyRewards {} }
     a.experiments = if file.version>=4 { file.experiments } else { Experiments {} }
     a.printed = -12.0
     a.tape = if file.version>=3 { file.tape } else { Tape {} }

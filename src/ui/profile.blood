@@ -14,6 +14,8 @@ const ACCEPT_USER: i32 = 262
 const CHANGE_ICON: i32 = 270
 
 struct Cloud {
+    intro: bool = false
+    first: bool = false
     status: u32 = 0
     id: u32 = 0
     linked: bool = false
@@ -28,7 +30,14 @@ struct Cloud {
     other_papers: u64 = 0
 }
 
+fn welcome(mut a: Session) {
+    show_profile(mut a)
+    a.cloud.first = true
+}
+
 fn show_profile(mut a: Session) {
+    a.cloud.first = false
+    a.cloud.intro = false
     change(mut a,.Profile)
     a.cloud.draft = a.live.card
     a.cloud.feedback = 0.0
@@ -55,8 +64,10 @@ fn account_control(mut a: Session, id: i32) {
     if id==PROFILE { show_profile(mut a); return }
     if a.cloud.busy { return }
     if a.screen==.Profile {
+        if a.cloud.first && id==GUEST { close(mut a); return }
+        if a.cloud.first && id==RESTORE_ID { cloud_action(mut a,8); return }
         if id==SAVE_CARD {
-            if valid_name(a.cloud.draft) { cloud_action(mut a,6) }
+            if valid_name(a.cloud.draft) && (!a.cloud.first || a.cloud.draft.name[0]!=0) { cloud_action(mut a,6) }
             else { outcome_cloud(mut a,1) }
         }
         if id==PICK_ICON { change(mut a,.Avatar) }
@@ -113,6 +124,7 @@ fn feedback(c: Cloud, t: f64) -> [u8] {
 }
 
 fn profile_view(r: Canvas, mut a: Session) {
+    if a.cloud.first { welcome_view(r,mut a); return }
     let w = window(r,mut a,b"Lab ID",KEY,346,460)
     let x = w.x+15
     let y = w.y+if a.portrait { 65 } else { 53 }

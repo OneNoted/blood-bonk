@@ -1,0 +1,162 @@
+namespace examples
+
+struct Lab {
+    state: bonk.Session = bonk.Session {}
+    pixels: [u32]
+    font: [u8]
+    mobile: bool
+}
+
+fn start(mut b: Lab) {
+    game.start(mut b.state,mut b.pixels,b.font,44,false)
+    game.step(mut b.state,0.1)
+    draw(mut b)
+}
+
+fn draw(mut b: Lab) {
+    let _ = game.render(mut b.state,mut b.pixels,b.font,b.mobile)
+    let list = [bonk.Spot {};64]
+    let n = game.controls(b.state,mut list)
+    assert n>0 && n<64
+    for i in 0..n {
+        let v = list[i]
+        assert v.name[0]!=0
+        assert v.x>=0 && v.y>=0 && v.w>0 && v.h>0
+        assert v.x+v.w<=game.width(b.mobile)
+        assert v.y+v.h<=game.height(b.mobile)
+        for j in 0..i { assert v.id!=list[j].id }
+    }
+    assert b.pixels[1]<b.pixels.len.to_u32()
+}
+
+fn step(mut b: Lab, seconds: f64) {
+    game.step(mut b.state,seconds)
+    draw(mut b)
+}
+
+fn control(b: Lab, id: i32) -> bonk.Spot {
+    for k in 0..b.state.used {
+        if b.state.spots[k].id==id { return b.state.spots[k] }
+    }
+    bonk.Spot {}
+}
+
+fn has(b: Lab, id: i32) -> bool { control(b,id).id!=0 }
+
+fn labelled(b: Lab, id: i32, word: [u8]) -> bool {
+    let spot = control(b,id)
+    if spot.id==0 || word.len>spot.name.len { return false }
+    for i in 0..(spot.name.len-word.len+1) {
+        if spot.name[i]==0 { break }
+        let same = true
+        for j in 0..word.len {
+            if spot.name[i+j]!=word[j] { same = false; break }
+        }
+        if same { return true }
+    }
+    false
+}
+
+fn click(mut b: Lab, ids: [i64]) {
+    for i in 0..ids.len {
+        assert has(b,ids[i].to_i32())
+        game.activate(mut b.state,ids[i].to_i32())
+        draw(mut b)
+    }
+}
+
+fn press(mut b: Lab, code: i32) {
+    game.key(mut b.state,code,true)
+    game.key(mut b.state,code,false)
+    draw(mut b)
+}
+
+fn hold(mut b: Lab, id: i32, count: u64) {
+    let spot = control(b,id)
+    assert spot.id==id
+    let x = spot.x+spot.w/2
+    let y = spot.y+spot.h/2
+    let _ = game.pointer(mut b.state,x,y,1,b.mobile)
+    for i in 0..count { game.step(mut b.state,0.13) }
+    let _ = game.pointer(mut b.state,x,y,2,b.mobile)
+    draw(mut b)
+}
+
+fn bonks(mut b: Lab, n: u64) {
+    assert has(b,bonk.BONK)
+    for k in 0..n {
+        game.step(mut b.state,0.11)
+        game.activate(mut b.state,bonk.BONK)
+    }
+    draw(mut b)
+}
+
+fn backup(mut b: Lab) -> bonk.Record {
+    let file = bonk.Record {}
+    game.save(mut b.state,mut file,987654.0)
+    assert bonk.valid(file)
+    file
+}
+
+fn reload(mut b: Lab, file: bonk.Record, away: f64) {
+    start(mut b)
+    assert game.load(mut b.state,file,987654.0+away,true,bonk.OriginalRecord {})
+    draw(mut b)
+}
+
+fn speaker(mut b: Lab, blocks: u64) -> bool {
+    let loud = false
+    for i in 0..blocks {
+        let samples = [0.0f32;512]
+        let active = game.audio(mut b.state,mut samples)
+        for j in 0..samples.len {
+            let v = samples[j].to_f64().abs()
+            assert v<0.9
+            if active && v>0.05 { loud = true }
+            if !b.state.tape.enabled && i+8>=blocks { assert !active || v==0.0 }
+        }
+    }
+    loud
+}
+
+fn equal(a: [u8], b: [u8]) -> bool {
+    if a.len!=b.len { return false }
+    for i in 0..a.len { if a[i]!=b[i] { return false } }
+    true
+}
+
+fn income(b: Lab) -> f64 {
+    b.state.p.rate+bonk.extra(b.state.experiments,b.state.p)
+}
+
+fn slides(b: Lab) -> u64 {
+    let count = 0u64
+    for i in 0..bonk.SPECIES {
+        let open = has(b,553+i.to_i32())
+        assert open==b.state.experiments.slides[i]
+        if open { count += 1 }
+    }
+    count
+}
+
+fn metrics(mut font: [u8]) {
+    for i in 0..(font.len/bonk.CELL.to_u64()) { font[i*bonk.CELL.to_u64()] = 45 }
+}
+
+@export("migrated")
+fn migrated(mut pixels: [u32], mut font: [u8], file: bonk.Record, version: u32) {
+    metrics(mut font)
+    let b = Lab {pixels,font,mobile:false}
+    reload(mut b,file,0.0)
+    if version==4 {
+        assert file.legacy.endings[0]==3
+        assert b.state.p.tap>1.02 && b.state.p.each[0]>0.308
+        assert !has(b,521)
+        click(mut b,[6])
+        assert has(b,206) && !has(b,520)
+        return
+    }
+    assert labelled(b,408,b"Glitch slush")
+    click(mut b,[286,440])
+    assert labelled(b,450,b"A4") && labelled(b,444,b"On air")
+}

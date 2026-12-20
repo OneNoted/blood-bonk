@@ -10,7 +10,6 @@ const actions = document.querySelector("#actions")
 const reader = document.querySelector("#reader")
 const decoder = new TextDecoder()
 const fileKey = "blood-bonk-lab"
-const backupKey = fileKey + "-previous"
 
 function status(text) {
   root.hidden = true
@@ -27,23 +26,19 @@ async function play() {
   const alloc = bytes => app.blood_alloc(bytes, 8)
   const session = alloc(app.state_bytes())
   const pixels = alloc(app.pixel_count() * 4)
-  const save = alloc(app.save_bytes())
   const news = alloc(app.news_size())
   const controlBuffer = alloc(64 * 84)
   const copy = alloc(192)
   const audioFrames = 512
   const samples = alloc(audioFrames * 4)
-  const voiceFrames = app.voice_frames()
-  const recording = alloc(voiceFrames * 4)
   const font = await makeFont(app)
   const bytes = (at, count) => new Uint8Array(app.memory.buffer, at, count)
   const now = () => Date.now() / 1000
   app.start(session, pixels, app.pixel_count(), font.ptr, font.length,
     crypto.getRandomValues(new Uint32Array(1))[0], matchMedia("(prefers-reduced-motion: reduce)").matches)
 
-  let mobile, image, layout, previous, lastSave, socket, reconnect, failed = false
-  let delay = 1000
-  let ownership = true, touched = false, baseline, recovered = false, connecting = false, lastCloud = 0
+  let mobile, image, layout, socket, reconnect
+  let ownership = true, connecting = false
   let audio, cursor = 0
 
   function wake() {
@@ -52,35 +47,12 @@ async function play() {
     if (audio.state === "suspended") audio.resume().catch(() => {})
   }
 
-  let requesting = -1, audioDecoder, loaded = 0
-  async function fetchAudio(id) {
-    requesting = id
-    try {
-      const file = await fetch("./notes/" + id + ".mp3", { signal: AbortSignal.timeout(10000) })
-      if (!file.ok) throw new Error("Missing audio")
-      audioDecoder ??= new OfflineAudioContext(1, 1, app.audio_rate())
-      const pcm = await audioDecoder.decodeAudioData(await file.arrayBuffer())
-      if (pcm.length > voiceFrames || pcm.sampleRate !== app.audio_rate()) throw new Error("Invalid audio")
-      if (app.recording(session) === id) {
-        loaded = pcm.length
-        new Float32Array(app.memory.buffer, recording, loaded).set(pcm.getChannelData(0))
-        app.loaded(session, id, true)
-      }
-    } catch {
-      app.loaded(session, id, false)
-    } finally {
-      if (id === requesting) requesting = -1
-    }
-  }
-
   function renderAudio() {
     if (audio?.state !== "running" || document.hidden) return
-    const id = app.recording(session)
-    if (id >= 0 && id !== requesting) fetchAudio(id)
     const rate = app.audio_rate()
     cursor = Math.max(cursor, audio.currentTime)
     while (cursor < audio.currentTime + 0.045) {
-      if (!app.audio(session, samples, audioFrames, recording, loaded)) break
+      if (!app.audio(session, samples, audioFrames)) break
       const buffer = audio.createBuffer(1, audioFrames, rate)
       buffer.copyToChannel(new Float32Array(app.memory.buffer, samples, audioFrames), 0)
       const player = audio.createBufferSource()
@@ -115,7 +87,12 @@ async function play() {
     app.set_name(session, copy, data.length)
   }
   nameInput.onkeydown = event => {
-    if (event.key === "Escape" || event.key === "Enter") nameInput.blur()
+    if (event.key === "Enter" && !event.isComposing && !event.repeat) {
+      event.preventDefault()
+      app.key(session, event.keyCode, true)
+      effects()
+      nameInput.blur()
+    } else if (event.key === "Escape") nameInput.blur()
   }
 
   function paint() {
@@ -145,7 +122,6 @@ async function play() {
       button.onblur = () => app.focus(session, 0)
       if (!input) button.onclick = event => {
         if (event.detail === 0) {
-          touched = true
           app.activate(session, id)
           effects()
         }
@@ -156,62 +132,8 @@ async function play() {
     if (focus) actions.querySelector(`[data-action="${focus}"]`)?.focus({ preventScroll: true })
   }
 
-  function encode() {
-    app.save(session, save, now())
-    return JSON.stringify([app.hash(save, app.save_bytes()), btoa(String.fromCharCode(...bytes(save, app.save_bytes())))])
-  }
-
-  function decode(value) {
-    try {
-      if (!value || value.length > app.save_bytes() * 2) return false
-      const [check, encoded] = JSON.parse(value)
-      const data = Uint8Array.from(atob(encoded), c => c.charCodeAt(0))
-      if (data.length !== app.save_bytes() && data.length !== 1536) return false
-      bytes(save, app.save_bytes()).fill(0)
-      bytes(save, data.length).set(data)
-      return check === app.hash(save, data.length)
-    } catch { return false }
-  }
-
-  function restore(value, imported = false) {
-    return decode(value) && app.load(session, save, now(), imported, save)
-  }
-
-  function store(reset = false) {
-    if (!ownership || failed) return
-    try {
-      const next = encode()
-      const current = localStorage.getItem(fileKey)
-      if (current && !reset) localStorage.setItem(backupKey, current)
-      localStorage.setItem(fileKey, next)
-      if (reset) localStorage.removeItem(backupKey)
-      app.save_result(session, true)
-      return next
-    } catch { app.save_result(session, false) }
-  }
-
-  try {
-    const primary = localStorage.getItem(fileKey)
-    const backup = localStorage.getItem(backupKey)
-    if (primary || backup) {
-      if (restore(primary)) baseline = JSON.parse(primary)[0]
-      else if (restore(backup)) {
-        baseline = JSON.parse(backup)[0]
-        recovered = true
-        localStorage.setItem(fileKey, backup)
-      } else {
-        failed = true
-        app.save_result(session, false)
-      }
-    }
-  } catch { app.save_result(session, false) }
-
   const cloud = cloudStorage({
-    app, session, fileKey, backupKey, save, copy, bytes, decode, restore, store, connect,
-    canAdopt: known => !touched && (baseline === undefined || baseline === known),
-    needsReview: checksum => recovered && baseline !== checksum,
-    restored: () => { touched = true; failed = false; recovered = false; previous = now() },
-    ready: () => !failed && ownership,
+    app, session, fileKey, alloc, bytes, now, connect,
     active: () => ownership,
     stop: () => { ownership = false; clearTimeout(reconnect); socket?.close() },
   })
@@ -222,7 +144,7 @@ async function play() {
       case 1: {
         const link = document.createElement("a")
         link.download = "blood-bonk.bonk"
-        link.href = URL.createObjectURL(new Blob([encode()], { type: "application/octet-stream" }))
+        link.href = URL.createObjectURL(new Blob([cloud.encode()], { type: "application/octet-stream" }))
         link.click()
         setTimeout(() => URL.revokeObjectURL(link.href), 5000)
         break
@@ -232,8 +154,7 @@ async function play() {
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
         else document.documentElement.requestFullscreen?.().catch(() => {})
         break
-      case 4: cloud.act(code, store()); break
-      case 5: failed = false; cloud.flush(false, store(true)); break
+      case 5: cloud.flush(false, cloud.store(true)); break
       case 12: {
         const url = document.querySelector('link[rel="canonical"]').href
         const direct = () => window.prompt("Share Blood Bonk!", url)
@@ -241,20 +162,14 @@ async function play() {
         else direct()
         break
       }
-      default: if (code > 5) cloud.act(code)
+      default: if (code) cloud.act(code)
     }
   }
 
   upload.onchange = async () => {
     const file = upload.files[0]
     upload.value = ""
-    if (!file) return
-    if (file.size <= app.save_bytes() * 2 && restore(await file.text(), true)) {
-      failed = false
-      touched = true
-      previous = now()
-      cloud.flush(false, store())
-    } else app.save_result(session, false)
+    if (file) await cloud.importFile(file)
   }
 
   function sendPointer(event, phase) {
@@ -267,7 +182,6 @@ async function play() {
   root.onpointerdown = event => {
     if (!event.isPrimary || event.button !== 0 || event.target === nameInput) return
     if (document.activeElement === nameInput) nameInput.blur()
-    touched = true
     event.preventDefault()
     wake()
     root.setPointerCapture(event.pointerId)
@@ -288,7 +202,7 @@ async function play() {
 
   function key(event) {
     if (event.target === nameInput) return
-    if (event.type === "keydown") { touched = true; wake() }
+    if (event.type === "keydown") wake()
     if (event.ctrlKey || event.metaKey || event.altKey || event.key === "Tab") return
     if (event.target.tagName === "BUTTON" && [" ", "Enter"].includes(event.key)) return
     if (event.key.length === 1 || ["ArrowLeft", "ArrowRight", "Escape", "Enter"].includes(event.key)) {
@@ -304,10 +218,7 @@ async function play() {
   function retry() {
     clearTimeout(reconnect)
     if (document.hidden || !ownership) return
-    app.disconnected(session)
-    cloud.offline()
-    reconnect = setTimeout(connect, delay)
-    delay = Math.min(30000, delay * 1.7)
+    reconnect = setTimeout(connect, app.retry(session))
   }
 
   async function connect() {
@@ -315,15 +226,15 @@ async function play() {
     if (document.hidden || !ownership || connecting || socket?.readyState < 2) return
     connecting = true
     try {
-      if (!(await cloud.join()) || document.hidden) return retry()
+      await cloud.join()
+      if (document.hidden || !ownership) return
       const channel = new WebSocket(new URL("./live", location.href))
       socket = channel
       channel.binaryType = "arraybuffer"
       channel.onmessage = event => {
         if (channel !== socket || event.data.byteLength !== app.news_size()) return
-        delay = 1000
         bytes(news, app.news_size()).set(new Uint8Array(event.data))
-        app.news(session, news)
+        if (app.news(session, news)) cloud.persist()
       }
       channel.onclose = () => { if (channel === socket) retry() }
     } catch { retry() } finally { connecting = false }
@@ -336,31 +247,21 @@ async function play() {
       if (report > 0) socket.send(new Uint8Array([report]))
     }
     socket?.close()
-    app.disconnected(session)
-    if (lastCloud !== -1) {
-      cloud.flush(true, store())
-      lastCloud = -1
-    }
+    if (app.pause(session)) cloud.flush(true, cloud.store())
   }
 
   function frame() {
     if (!ownership) return
-    const current = now()
-    app.step(session, current - previous)
-    previous = current
+    const jobs = app.frame(session, now(), !document.hidden && socket?.readyState === WebSocket.OPEN)
     paint()
     if (socket?.readyState === WebSocket.OPEN) {
       const report = app.transmit(session)
       if (report >= 0) socket.send(new Uint8Array([report]))
     }
     renderAudio()
-    if (!document.hidden && current - lastCloud > 35 && socket?.readyState === WebSocket.OPEN) {
-      cloud.flush()
-      lastCloud = current
-    }
-    if (current - lastSave > 5) {
-      store()
-      lastSave = current
+    if (jobs & 2) cloud.flush()
+    if (jobs & 1) {
+      if (!(jobs & 2)) cloud.store()
       const description = decoder.decode(bytes(copy, app.describe(session, copy, 192)))
       if (reader.textContent !== description) reader.textContent = description
     }
@@ -371,7 +272,6 @@ async function play() {
   window.addEventListener("online", connect)
   window.addEventListener("pagehide", pause)
   document.addEventListener("visibilitychange", () => document.hidden ? pause() : connect())
-  previous = lastSave = now()
   resize()
   paint()
   root.hidden = false

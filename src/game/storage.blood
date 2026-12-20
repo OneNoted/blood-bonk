@@ -1,0 +1,205 @@
+namespace game
+
+@export("archive_limit")
+fn archive_limit() -> i32 { bonk.ARCHIVE_LIMIT.to_i32() }
+
+@export("archive")
+fn archive(mut a: bonk.Session, mut file: bonk.Record, mut bytes: [u8], mut target: [u8], time: f64) -> u32 {
+    if bytes.len!=bonk.SAVE_BYTES.to_u64() { return 0 }
+    for i in 0..bytes.len { bytes[i] = 0 }
+    save(mut a,mut file,time)
+    a.sync.written = bonk.checksum(bytes)
+    bonk.write_archive(bytes,mut target,a.sync.written)
+}
+
+@export("unpack")
+fn unpack(mut a: bonk.Session, input: [u8], mut bytes: [u8]) -> bool {
+    a.sync.incoming = bonk.read_archive(input,mut bytes)
+    input.len==0 || a.sync.incoming.size>0
+}
+
+@export("restore")
+fn restore(mut a: bonk.Session, file: bonk.Record, old: bonk.OriginalRecord, time: f64, source: u32) -> bool {
+    let check = a.sync.incoming
+    a.sync.incoming = bonk.Receipt {}
+    if check.size==0 { return false }
+    let record = bonk.migrate(file,old)
+    if source==3 { return bonk.valid(record) }
+    if !bonk.resume(mut a,record,time,source==2) { return false }
+    a.sync.has_local = true
+    a.sync.baseline = check.sum
+    a.sync.recovered = source==1
+    a.sync.touched = source==2
+    a.sync.previous = time
+    a.sync.locked = false
+    true
+}
+
+@export("startup")
+fn startup(mut a: bonk.Session, id: u32, rev: u32, synced: u32, sent: u32, has_sync: bool, has_sent: bool, card: bonk.Identity, capable: bool, damaged: bool, now: f64) {
+    a.sync.revision = rev
+    a.sync.synced = synced
+    a.sync.sent = sent
+    a.sync.has_sync = has_sync
+    a.sync.has_sent = has_sent
+    a.sync.locked = damaged
+    a.sync.previous = now
+    a.sync.local_at = now+5.0
+    a.cloud.id = id
+    a.cloud.capable = capable
+    if id!=0 && bonk.valid_name(card) { a.live.card = card }
+    if damaged { save_result(mut a,false) }
+}
+
+@export("metadata")
+fn metadata(a: bonk.Session, mut fields: [u32], mut card: bonk.Identity) -> u32 {
+    fields[0] = a.cloud.id
+    fields[1] = a.sync.revision
+    fields[2] = a.sync.synced
+    fields[3] = a.sync.sent
+    card = a.live.card
+    let flags = if a.sync.has_sync { 1u32 } else { 0u32 }
+    if a.sync.has_sent { flags += 2 }
+    flags
+}
+
+@export("arrive")
+fn arrive(mut a: bonk.Session, id: u32, rev: u32, linked: bool, fresh: bool, file: bonk.Record, old: bonk.OriginalRecord, time: f64, rejected: bool) -> i32 {
+    if id==0 || a.sync.switching { return 0 }
+    let check = a.sync.incoming
+    a.sync.incoming = bonk.Receipt {}
+    if check.size==0 && (rev>0 || rejected) { return 0 }
+    let same = id==a.cloud.id
+    if rejected { a.sync.writing = false }
+    let conflict = rejected || a.cloud.status==4
+    let action = bonk.reconcile(a.sync,same,rev,check)
+    let record = if check.size>0 { bonk.migrate(file,old) } else { bonk.Record {} }
+    if check.size>0 && !bonk.valid(record) { return 0 }
+    if !same { a.live.card = bonk.Identity {} }
+    if !a.sync.started {
+        a.cloud.intro = fresh && !a.sync.has_local && !a.sync.locked && a.cloud.id==0 && rev==0
+    }
+    a.cloud.id = id
+    a.cloud.linked = linked
+    a.sync.started = true
+    if check.size>0 && (conflict || action==.Review) {
+        bonk.compare(mut a,record,rev)
+        return 3
+    }
+    if action==.Restore {
+        if !bonk.adopt_snapshot(mut a,record,rev,time) { return 0 }
+        return 2
+    }
+    bonk.remember(mut a,rev,check.sum,check.size>0)
+    1
+}
+
+@export("writable")
+fn writable(a: bonk.Session) -> bool { !a.sync.locked && !a.sync.switching }
+
+@export("can_upload")
+fn can_upload(a: bonk.Session) -> bool { bonk.ready_to_write(a) }
+
+@export("sending")
+fn sending(mut a: bonk.Session) -> bool {
+    if !bonk.ready_to_write(a) || a.sync.writing { return false }
+    a.sync.sent = a.sync.written
+    a.sync.has_sent = true
+    a.sync.writing = true
+    a.cloud.status = 1
+    true
+}
+
+@export("uploaded")
+fn uploaded(mut a: bonk.Session, id: u32, rev: u32) -> bool {
+    if !a.sync.writing { return false }
+    a.sync.writing = false
+    if id!=a.cloud.id || !bonk.ready_to_write(a) { return false }
+    if rev==0 { a.cloud.status = 3; return false }
+    if rev<a.sync.revision || !a.sync.has_sent { return false }
+    bonk.remember(mut a,rev,a.sync.sent,true)
+    true
+}
+
+@export("begin_action")
+fn begin_action(mut a: bonk.Session, code: u32, time: f64) -> i32 {
+    if code==6 { return 3 }
+    if code==10 || code==11 {
+        if a.cloud.status!=4 { return 0 }
+        if code==11 {
+            let other = a.sync.other
+            if !bonk.adopt_snapshot(mut a,other,a.sync.remote_revision,time) { return 0 }
+            return 2
+        }
+        a.sync.locked = false
+        bonk.remember(mut a,a.sync.remote_revision,0,false)
+        return 1
+    }
+    if a.cloud.status==4 { return 0 }
+    1
+}
+
+@export("switching")
+fn switching(mut a: bonk.Session, code: u32) -> bool {
+    a.sync.switching = code>=7 && code<=9
+    a.sync.switching
+}
+
+@export("switch_lab")
+fn switch_lab(mut a: bonk.Session, id: u32, rev: u32) {
+    a.cloud.id = id
+    a.live.card = bonk.Identity {}
+    bonk.remember(mut a,rev,0,false)
+}
+
+@export("cloud_result")
+fn cloud_result(mut a: bonk.Session, code: u32, status: u32) {
+    a.sync.switching = false
+    if status==0 {
+        if code==7 { a.cloud.linked = true }
+        if code==6 {
+            a.live.card = a.cloud.draft
+            if a.cloud.first {
+                a.cloud.first = false
+                if a.screen==.Profile { bonk.change(mut a,.Floor) }
+                bonk.alert(mut a,b"Lab ID saved!")
+            }
+        }
+        if a.screen==.Conflict && (code==10 || code==11) { bonk.change(mut a,.Floor) }
+    }
+    bonk.outcome_cloud(mut a,status)
+}
+
+@export("retry")
+fn retry(mut a: bonk.Session) -> i32 {
+    disconnected(mut a)
+    if a.cloud.status!=4 { a.cloud.status = 3 }
+    let delay = a.sync.delay
+    a.sync.delay = bonk.lo(30000.0,delay*1.7)
+    delay.to_i32()
+}
+
+@export("pause")
+fn pause(mut a: bonk.Session) -> bool {
+    disconnected(mut a)
+    if a.sync.cloud_at<0.0 { return false }
+    a.sync.cloud_at = -1.0
+    true
+}
+
+@export("frame")
+fn frame(mut a: bonk.Session, time: f64, connected: bool) -> u32 {
+    step(mut a,time-a.sync.previous)
+    a.sync.previous = time
+    bonk.introduce(mut a)
+    let jobs = 0u32
+    if connected && time>=a.sync.cloud_at && bonk.ready_to_write(a) {
+        a.sync.cloud_at = time+35.0
+        jobs += 2
+    }
+    if time>=a.sync.local_at {
+        a.sync.local_at = time+5.0
+        jobs += 1
+    }
+    jobs
+}

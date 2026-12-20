@@ -4,10 +4,10 @@
   "type": "module",
   "version": "1.0.0",
   "scripts": {
-    "build": "make build",
-    "test": "make test",
-    "dev": "make dev",
-    "deploy": "make deploy"
+    "build": "mise run build",
+    "test": "mise run test",
+    "dev": "mise run dev",
+    "deploy": "mise run deploy"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261217.1",

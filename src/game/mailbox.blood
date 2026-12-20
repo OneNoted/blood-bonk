@@ -211,12 +211,12 @@ fn go_to_task(mut a: Session, i: u64) {
     a.box.tracked = i
     change(mut a,.Floor)
     match job.kind {
-        .Leeches => { show_tab(mut a,0); a.page = 0 },
-        .Gear => show_tab(mut a,0),
+        .Leeches => find_station(mut a,1),
+        .Gear => { show_tab(mut a,0); a.page = 0 },
         .Wins => show_tab(mut a,2),
-        .Sort => show_tab(mut a,2),
-        .Spin => show_tab(mut a,2),
-        .Recall => show_tab(mut a,2),
+        .Sort => { show_tab(mut a,2); guide_to(mut a,PLAY+2) },
+        .Spin => { show_tab(mut a,2); guide_to(mut a,PLAY) },
+        .Recall => { show_tab(mut a,2); guide_to(mut a,PLAY+1) },
         .Perfect => show_tab(mut a,2),
         .Tests => show_tab(mut a,2),
         .Dress => { change(mut a,.Closet); a.sheet = a.lab.hat },

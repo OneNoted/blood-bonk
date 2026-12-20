@@ -1,0 +1,122 @@
+namespace bonk
+
+const FIRST_BYTES: u64 = 1536
+const ARCHIVE_LIMIT: u64 = 16384
+const BASE64: [u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+struct Receipt {
+    size: u64 = 0
+    sum: u32 = 0
+}
+
+fn write_archive(data: [u8], mut out: [u8], sum: u32) -> u32 {
+    if data.len==0 || data.len>SAVE_BYTES.to_u64() || out.len<17+4*((data.len+2)/3) { return 0 }
+    let head = joined(b"[",b"")
+    if sum>2147483647u32 {
+        letter(mut head,'-')
+        digits(mut head,4294967296u64-sum.to_u64())
+    } else { digits(mut head,sum.to_u64()) }
+    letter(mut head,',')
+    letter(mut head,34)
+    for i in 0..head.n { out[i] = head.bytes[i] }
+    let pos = head.n.to_u64()
+    let i = 0u64
+    while i<data.len {
+        let a = data[i].to_u32()
+        let b = if i+1<data.len { data[i+1].to_u32() } else { 0u32 }
+        let c = if i+2<data.len { data[i+2].to_u32() } else { 0u32 }
+        out[pos] = BASE64[a>>2u32]
+        out[pos+1] = BASE64[((a&3u32)<<4u32)|(b>>4u32)]
+        out[pos+2] = if i+1<data.len { BASE64[((b&15u32)<<2u32)|(c>>6u32)] } else { '=' }
+        out[pos+3] = if i+2<data.len { BASE64[c&63u32] } else { '=' }
+        i += 3
+        pos += 4
+    }
+    out[pos] = 34
+    out[pos+1] = ']'
+    (pos+2).to_u32()
+}
+
+fn base64_code(v: u8) -> u32 {
+    if v>='A' && v<='Z' { return (v-'A').to_u32() }
+    if v>='a' && v<='z' { return (v-'a').to_u32()+26 }
+    if v>='0' && v<='9' { return (v-'0').to_u32()+52 }
+    if v=='+' { return 62 }
+    if v=='/' { return 63 }
+    64
+}
+
+fn unspace(s: [u8], start: u64) -> u64 {
+    let i = start
+    while i<s.len && (s[i]==32 || s[i]==10 || s[i]==13 || s[i]==9) { i += 1 }
+    i
+}
+
+fn read_archive(s: [u8], mut out: [u8]) -> Receipt {
+    let invalid = Receipt {}
+    let size = SAVE_BYTES.to_u64()
+    if s.len<8 || s.len>ARCHIVE_LIMIT || out.len!=size { return invalid }
+    let i = unspace(s,0)
+    if i>=s.len || s[i]!='[' { return invalid }
+    i = unspace(s,i+1)
+    let negative = i<s.len && s[i]=='-'
+    if negative { i += 1 }
+    let at = i
+    let value = 0u64
+    while i<s.len && s[i]>='0' && s[i]<='9' {
+        if i-at>=10 || (i>at && s[at]=='0') { return invalid }
+        value = value*10+(s[i]-'0').to_u64()
+        i += 1
+    }
+    if i==at || value>4294967295u64 || (negative && value>2147483648u64) { return invalid }
+    if negative && value>0 { value = 4294967296u64-value }
+    i = unspace(s,i)
+    if i>=s.len || s[i]!=',' { return invalid }
+    i = unspace(s,i+1)
+    if i>=s.len || s[i]!=34 { return invalid }
+    i += 1
+    let n = 0u64
+    while i<s.len && s[i]!=34 {
+        if i+3>=s.len || n+1>=size { return invalid }
+        let a = base64_code(s[i])
+        let b = base64_code(s[i+1])
+        let c = base64_code(s[i+2])
+        let d = base64_code(s[i+3])
+        if (a|b|c)>=64 { return invalid }
+        out[n] = ((a<<2u32)|(b>>4u32)).to_u8()
+        out[n+1] = (((b&15u32)<<4u32)|(c>>2u32)).to_u8()
+        n += 2
+        if n==size {
+            if s[i+3]!='=' || (c&3u32)!=0 { return invalid }
+        } else {
+            if d>=64 { return invalid }
+            out[n] = (((c&3u32)<<6u32)|d).to_u8()
+            n += 1
+        }
+        i += 4
+    }
+    if i>=s.len || (n!=size && n!=FIRST_BYTES) { return invalid }
+    i = unspace(s,i+1)
+    if i>=s.len || s[i]!=']' || unspace(s,i+1)!=s.len { return invalid }
+    if n==FIRST_BYTES && out[4]!=1 { return invalid }
+    for k in n..size { out[k] = 0 }
+    if checksum(out[..n])!=value.to_u32() { return invalid }
+    Receipt {size:n,sum:value.to_u32()}
+}
+
+test "archives use the same signed JSON checksum as existing browsers" {
+    let raw = [0u8;8192]
+    raw[0] = 12
+    raw[8191] = 255
+    let s = [0u8;11000]
+    let sum = checksum(raw)
+    let n = write_archive(raw,mut s,sum)
+    assert n>10922
+    let copy = [0u8;8192]
+    let receipt = read_archive(s[..n.to_u64()],mut copy)
+    assert receipt.size==8192 && receipt.sum==sum
+    assert copy[8191]==255 && copy[0]==12
+    s[30] = '+'
+    assert read_archive(s[..n.to_u64()],mut copy).size==0
+    assert read_archive(b"[-99999999999999,0]",mut copy).size==0
+}

@@ -1,0 +1,90 @@
+namespace bonk
+
+const INSPECT: i32 = 800
+const STUDY_INFO: i32 = 840
+
+fn inspect_mark(r: Canvas, x: i32, y: i32, hot: bool) {
+    oval(r,x,y,6,6,if hot { INK } else { COBALT })
+    if hot { oval(r,x,y,5,5,GOLD) }
+    let ink = if hot { INK } else { WHITE }
+    box(r,x-1,y-4,2,2,ink)
+    box(r,x-1,y-1,2,5,ink)
+}
+
+fn upgrade_link(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32, id: u64) {
+    let study = DATA.studies[id]
+    let have = a.lab.studied[id]
+    let open = unlocked(a.lab,study)
+    let ready = !have && open && a.lab.drops>=study.cost
+    let status = if have { joined(b"Studied",b"") } else if open { number(study.cost) } else { ratio(a.lab.owned[a.sheet],study.goal) }
+    let label = joined(study.name,b", ")
+    if have { add(mut label,b"studied") } else { add(mut label,conditions(a.lab,study).bytes) }
+    let hot = zone(mut a,STUDY_INFO+id.to_i32(),x,y,w,h,label.bytes)
+    capsule(r,x,y,w,h,if hot { WHITE } else if have { SEAFOAM } else if ready { PAPER } else { FOG },WHITE,if have { JADE } else { STEEL })
+    let center = y+h/2-1
+    let glyph = if have { CHECK } else if open { TUBE } else { LOCK }
+    put(r,a.art.icons[glyph],x+9,center-11,22,22)
+    let space = w-if a.portrait { 142 } else { 131 }
+    fit(r,x+39,center-if a.portrait { 19 } else { 15 },space,study.name,INK,TITLE,false)
+    fit(r,x+39,center+3,space,study.effect,PINE,BOLD,false)
+    let at = x+w-26
+    if open && !have { put(r,a.art.icons[DROP],at-18-width(r,status.bytes,BOLD),center-8,16,16) }
+    right(r,at,center-5,status.bytes,if have || ready { PINE } else { MID },BOLD)
+    arrow(r,at+12,center-1,1,6,if hot { JADE } else { MID })
+}
+
+fn equipment_view(r: Canvas, mut a: Session) {
+    let id = a.sheet
+    let gear = DATA.gear[id]
+    let n = a.lab.owned[id]
+    let m = a.portrait
+    let w = window(r,mut a,gear.name,BOX,371,488)
+    let x = w.x+13
+    let y = w.y+if m { 65 } else { 53 }
+    let wide = w.w-26
+    let height = if m { 110 } else { 86 }
+    soft(r,x,y,wide,height,NAVY)
+    let thumb = height-19
+    let dy = rounded(2.0*(time(a)*3.2).sin())
+    oval(r,x+height/2+6,y+height-12,thumb/2,4,INK)
+    put(r,a.art.gear[id],x+15,y+6+dy,thumb,thumb)
+    let left = x+height+13
+    let span = wide-height-25
+    let each = a.p.each[id]*active(a.lab,a.p)
+    let rate = if n>0 { amount(b"",each*n.to_f64(),b" / sec") } else { amount(b"+",each,b" / sec") }
+    let per = tag(b"",n,b" owned   x   ")
+    if n==0 { per = joined(b"First unit",b"") }
+    else { quantity(mut per,each,true); add(mut per,b" / sec") }
+    fit(r,left,y+11,span,rate.bytes,MINT,LARGE,false)
+    fit(r,left,y+if m { 39 } else { 32 },span,per.bytes,WHITE,BOLD,false)
+    let next = next_milestone(n)
+    let goal = if next==0 { joined(b"All output boosts earned",b"") } else { tag(b"",next-n,b" more for double output") }
+    fit(r,left,y+height-if m { 40 } else { 32 },span,goal.bytes,LEMON,BOLD,false)
+    counter(r,left,y+height-15,span,7,if next>0 { n.to_f64()/next.to_f64() } else { 1.0 },NIGHT,AMBER,GOLD)
+    let line = y+height+if m { 14 } else { 10 }
+    let _ = paragraph(r,x+3,line,wide-6,gear.text,INK,BODY)
+    let h = if m { 46 } else { 35 }
+    let bottom = w.bottom-h-14
+    let step = if m { 66 } else { 51 }
+    let row = bottom-2*step-6
+    text(r,x+2,row-if m { 25 } else { 19 },b"Related research",PLUM,BOLD)
+    upgrade_link(r,mut a,x,row,wide,step-4,GLOBALS+id)
+    upgrade_link(r,mut a,x,row+step,wide,step-4,GLOBALS+STATIONS+id)
+    let cost = quote(a.lab,a.p,DATA,id,a.batch)
+    if cost.amount==0 {
+        middle(r,w.cx,bottom+10,b"At capacity",MID,BOLD)
+        return
+    }
+    let count = tag(b"Buy x",cost.amount,b"")
+    let price = amount(b"",cost.cost,b" drops")
+    let available = a.lab.drops>=cost.cost
+    let label = joined(count.bytes,b" for ")
+    add(mut label,price.bytes)
+    let hot = zone(mut a,GEAR+id.to_i32(),x,bottom,wide,h,label.bytes)
+    let off = if a.held==GEAR+id.to_i32() && available { 2 } else { 0 }
+    let highlight = a.missing_until>a.age && a.missing_id==id
+    capsule(r,x,bottom+off,wide,h-off,if available { if hot { LEMON } else { GOLD } } else if highlight { PINK } else { ALLOY },if available { LEMON } else { WHITE },if available { AMBER } else { STEEL })
+    let msg = if available { label } else { amount(b"Need ",(cost.cost-a.lab.drops).ceil(),b" more for x") }
+    if !available { digits(mut msg,cost.amount) }
+    fit(r,w.cx,bottom+(h-SIZES[font_id(r,BOLD)]*3/8)/2-1+off,wide-23,msg.bytes,INK,BOLD,true)
+}

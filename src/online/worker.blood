@@ -1,0 +1,80 @@
+namespace league
+
+@export("archive_limit")
+fn archive_limit() -> i32 { bonk.ARCHIVE_LIMIT.to_i32() }
+
+@export("unpack")
+fn unpack(input: [u8], mut raw: [u8]) -> bool {
+    bonk.read_archive(input,mut raw).size==bonk.SAVE_BYTES.to_u64()
+}
+
+@export("receive_save")
+fn receive_save(file: bonk.Record, old: bonk.OriginalRecord, minimum: u32) -> u32 {
+    if file.version<minimum || file.version<2 { return 0 }
+    if bonk.valid(bonk.migrate(file,old)) { file.version } else { 0 }
+}
+
+@export("revision")
+fn revision(id: f64, expected: u32, rev: f64, current: f64, retry: bool) -> i32 {
+    if id!=expected.to_f64() || expected==0 { return 401 }
+    if rev!=current {
+        if current>0.0 && retry { return 200 }
+        return 409
+    }
+    if rev<0.0 || rev>=4294967295.0 || rev.floor()!=rev { return 400 }
+    0
+}
+
+@export("announce")
+fn announce(mut report: bonk.News, single: bool, connected: u32, direct: bool, changed: u32, elapsed: f64) -> i32 {
+    if direct && single { return -1 }
+    if report.hello {
+        presence(mut report,connected)
+        return 0
+    }
+    if !direct || (changed&4u32)!=0 { return 0 }
+    if changed==0 { return -1 }
+    bonk.lo(500.0,bonk.hi(0.0,500.0-elapsed)).to_i32()
+}
+
+@export("session_seconds")
+fn session_seconds() -> u32 { 365*24*60*60 }
+
+@export("challenge_ms")
+fn challenge_ms() -> u32 { 120000 }
+
+@export("profile_seed")
+fn profile_seed(random: u32) -> u32 { (random & 2147483647u32) | 1u32 }
+
+@export("access")
+fn access(joining: bool, logged_in: bool, linking: bool, leaving: bool, linked: bool) -> i32 {
+    if joining { return 0 }
+    if !logged_in { return 401 }
+    if (linking && linked) || (leaving && !linked) { return 409 }
+    0
+}
+
+test "only the right lab and revision may replace a save" {
+    assert revision(55.0,55,7.0,7.0,false)==0
+    assert revision(56.0,55,7.0,7.0,false)==401
+    assert revision(55.0,55,6.0,7.0,false)==409
+    assert revision(55.0,55,6.0,7.0,true)==200
+    assert revision(55.0,55,7.0,0.0,true)==409
+}
+
+test "unlinked labs cannot be signed out and linked labs cannot be claimed again" {
+    assert access(true,false,false,false,false)==0
+    assert access(false,false,false,false,false)==401
+    assert access(false,true,true,false,true)==409
+    assert access(false,true,false,true,false)==409
+    assert access(false,true,true,false,false)==0
+}
+
+test "the first private report becomes a public presence update" {
+    let report = bonk.News {hello:true,taps:4}
+    assert announce(mut report,false,2,true,1,16.0)==0
+    assert !report.hello && report.taps==0
+    assert announce(mut report,false,2,true,1,130.0)==370
+    assert announce(mut report,false,2,true,4,0.0)==0
+    assert announce(mut report,false,2,true,0,500.0)==-1
+}

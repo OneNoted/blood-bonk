@@ -135,7 +135,6 @@ fn tick(mut a: Session, delta: f64) {
     a.age += dt
     a.box.now += dt
     advance_show(mut a,dt)
-    roll_captions(mut a,dt)
     a.tokens = lo(3.0,a.tokens + dt*10.0)
     a.hit_age += dt
     a.buy_age += dt

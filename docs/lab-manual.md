@@ -4,12 +4,15 @@
 
 ## Your first shift
 
+Pick a lab name and avatar or choose **Play as guest**. Your badge at the top opens your Lab ID.
+
 Tap Globert, hold down, or press **Space**. Buy a pipette at 12 drops and it will keep working while you read your mail.
 
-- **Gear** shows the next price, progress and wait time. Hold a purchase in single mode to keep buying. Use the page buttons or arrow keys to browse.
-- **Research → Library** has the lab notes for each project. On phones, tap Dr. Clot when a speech bubble appears to hear about your latest purchase.
-- **Inbox** lets you reply to Kit, pin a task or play a message from dax. You can collect both endings of a voice note. Captions work with the sound off.
-- **Annex** is where you hatch and merge specimens, send Keith on a field trip, mix a drink or put your own music on the radio.
+- **Gear** shows the price and wait time. Hold a purchase in single mode to keep buying. Tap a machine’s picture to see its output, next milestone and research.
+- **Orders** pay drops and boost production. Use **Find gear** to jump to the right page.
+- **Research → Library** has every project. Open a locked study to find the machine it needs.
+- **Inbox** lets you reply to Kit and take assignments. Pin one to track it on the lab floor. Tap the parcel to collect your reward.
+- **Annex** is where you hatch and merge specimens, send Keith on a field trip, mix a drink or put your own music on the radio. Tap the bus by the drops counter when Keith gets back.
 - **Lab journal** lets you publish a paper and start a new shift with different rules. You keep grants, citations, collections, inbox history and lifetime totals.
 
 <details>
@@ -39,7 +42,7 @@ Rankings count accepted online bonks. Offline income, purchases, automated curso
 
 ## Keep your lab
 
-Choose **Settings → Lab ID & sign in** to personalize a lab or add a passkey. Without a passkey, guest access depends on the browser cookie.
+Tap **your name** to change your avatar, rename the lab or add a passkey. Without a passkey, guest access depends on the browser cookie.
 
 The game saves locally, keeps a previous copy and syncs to Cloudflare. A freshly opened browser follows a newer cloud save if the last local copy was synced. If you play while connecting or restore a different backup, the game may ask you to choose between versions.
 

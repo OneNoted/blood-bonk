@@ -18,6 +18,7 @@ fn show_panel(r: Canvas, mut a: Session) {
         .Map => map_view(r,mut a),
         .Pals => pals_view(r,mut a),
         .Guide => guide_view(r,mut a),
+        .Equipment => equipment_view(r,mut a),
         .Record => record_view(r,mut a),
         .Samples => reports_view(r,mut a),
         .Archive => archive_view(r,mut a),

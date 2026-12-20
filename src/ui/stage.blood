@@ -1,39 +1,53 @@
 namespace bonk
 
-fn header(r: Canvas, mut a: Session) {
-    if a.portrait {
-        logo(r,8,15,2)
-        square(r,mut a,INBOX,LETTER,160,4,40,b"Lab inbox",a.unread > 0)
-        square(r,mut a,LOG,BOOK,204,4,40,b"Lab journal",yield_for(a.lab.run) > 0)
-        square(r,mut a,HATS_BUTTON,HAT,248,4,40,b"Dress Globert",false)
-        square(r,mut a,MEDAL_CASE,TROPHY,292,4,40,b"Badge case",a.earned > a.age)
-        square(r,mut a,CONFIG,COG,336,4,40,b"Settings",a.save_error || a.cloud.status==4)
-        drive_strip(r,mut a,8,50,368,38)
-    } else {
-        logo(r,13,12,3)
-        drive_strip(r,mut a,236,4,202,38)
-        square(r,mut a,INBOX,LETTER,448,7,33,b"Lab inbox",a.unread > 0)
-        square(r,mut a,LOG,BOOK,485,7,33,b"Lab journal",yield_for(a.lab.run)>0 && a.lab.papers==0)
-        square(r,mut a,HATS_BUTTON,HAT,522,7,33,b"Dress Globert",false)
-        square(r,mut a,MEDAL_CASE,TROPHY,559,7,33,b"Badge case",a.earned>a.age)
-        square(r,mut a,VOLUME,if a.prefs.sound { SOUND } else { MUTE },596,7,33,b"Toggle sound",false)
-        square(r,mut a,CONFIG,COG,633,7,33,b"Settings",a.save_error || a.cloud.status==4)
+fn utility(r: Canvas, mut a: Session, id: i32, glyph: u64, x: i32, w: i32, label: [u8], badge: bool) {
+    let hot = zone(mut a,id,x,4,w,40,label)
+    let selected = id==INBOX && a.screen==.Inbox
+    let y = if a.held==id { 6 } else { 4 }
+    capsule(r,x,y,w,44-y,if selected { MINT } else if hot { SEAFOAM } else { FOG },WHITE,if selected { JADE } else { STEEL })
+    put(r,a.art.icons[glyph],x+w/2-9,y+3,18,18)
+    fit(r,x+w/2,y+23,w-4,label,INK,LABEL,true)
+    if badge {
+        rect(r,x+w-12,y-1,12,12,INK)
+        rect(r,x+w-11,y,10,10,RED)
+        box(r,x+w-7,y+1,2,4,WHITE)
+        box(r,x+w-7,y+6,2,2,WHITE)
     }
+}
+
+fn header(r: Canvas, mut a: Session) {
+    let m = a.portrait
+    logo(r,5,15,2)
+    if m {
+        identity_badge(r,mut a,8,49,149)
+        drive_strip(r,mut a,162,49,214,39)
+    } else {
+        identity_badge(r,mut a,161,4,118)
+        drive_strip(r,mut a,284,4,158,39)
+    }
+    let left = if m { 160 } else { 448 }
+    let gap = if m { 44 } else { 38 }
+    let size = gap-3
+    utility(r,mut a,INBOX,LETTER,left,size,b"Inbox",a.unread>0)
+    utility(r,mut a,LOG,BOOK,left+gap,size,b"Journal",yield_for(a.lab.run)>0 && a.lab.papers==0)
+    utility(r,mut a,HATS_BUTTON,HAT,left+2*gap,size,b"Hats",false)
+    utility(r,mut a,MEDAL_CASE,TROPHY,left+3*gap,size,b"Badges",a.earned>a.age)
+    if !m { utility(r,mut a,VOLUME,if a.prefs.sound { SOUND } else { MUTE },left+4*gap,size,if a.prefs.sound { b"Mute" } else { b"Sound" },false) }
+    utility(r,mut a,CONFIG,COG,if m { 336 } else { 638 },size,b"Settings",a.save_error || a.cloud.status==4)
 }
 
 fn drive_strip(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32) {
     let hot = zone(mut a,DRIVE,x,y,w,h,b"Live standings and blood drive")
     let live = a.live
-    let level = tier(live.board)
     let glow = live.connected && drive_boost(live.epoch.to_u32())
     soft(r,x,y+1,w,h,WHITE)
     soft(r,x,y,w,h,INK)
     rect(r,x+2,y+2,w-4,h-4,if hot { 0x285574 } else { 0x253754 })
-    put(r,a.art.icons[if level>0 { TROPHY } else { HEART }],x+6,y+8,23,23)
+    put(r,a.art.icons[TROPHY],x+6,y+8,23,23)
     if live.connected {
         let until = clock(time_left(live))
         let count = tag(b"",live.online.to_u64(),b" online")
-        let name = drive_name(live.board.event)
+        let name = b"Ranks & drive"
         let side = if a.portrait { 65 } else { 49 }
         fit(r,x+33,y+7,w-38-side,name,WHITE,BOLD,false)
         right(r,x+w-9,y+8,until.bytes,if glow { GOLD } else { MINT },LABEL)
@@ -326,7 +340,7 @@ fn lab_scene(r: Canvas, mut a: Session) {
     panel(r,x-4,top,368,293)
     display_counter(r,a,x,top+4)
     active_drink(r,mut a,x,top+4)
-    voice_notification(r,mut a,x,top+4)
+    active_trip(r,mut a,x+297,top+9)
     put(r,a.art.room,x,y,360,188)
     scenery(r,x,y,t,a.lab)
     let rush = a.lab.rush > 0.0

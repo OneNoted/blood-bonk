@@ -9,7 +9,7 @@ const read = async path => {
   const expected = await readFile("dist/release/public/" + path)
   assert.ok(expected.equals(Buffer.from(await request.arrayBuffer())), path + " differs from the release")
 }
-await Promise.all(["game.wasm", "platform.js", "cloud.js", "notes/0.mp3", "cover.png", "nunito.woff2"].map(read))
+await Promise.all(["game.wasm", "platform.js", "cloud.js", "font.js", "screen.css", "cover.png", "nunito.woff2"].map(read))
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium" })
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 864 } })
@@ -29,7 +29,14 @@ try {
   await page.goto(site)
   assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), site)
   const action = i => page.locator('[data-action="' + i + '"]')
+  await action(263).waitFor()
+  await action(263).click()
   await action(1).waitFor()
+  await action(252).waitFor()
+  await action(800).click()
+  await action(860).click()
+  await action(29).click()
+  await action(30).waitFor()
   await page.waitForFunction(() => JSON.parse(localStorage.getItem("blood-bonk-lab-sync") || "{}").rev > 0)
   await action(5).click()
   await action(150).waitFor()

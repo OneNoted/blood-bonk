@@ -70,10 +70,45 @@ async function client(phone = false) {
     await button(1).waitFor()
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("blood-bonk-lab-sync") || "{}").rev > 0)
   }
+  let letJoinFinish
+  if (phone) {
+    const waiting = new Promise(resolve => { letJoinFinish = resolve })
+    await page.route("**/join", async route => { await waiting; await route.continue() }, { times: 1 })
+  }
   await page.goto(host)
+  if (phone) {
+    await click(1)
+    letJoinFinish()
+  }
+  await button(263).waitFor()
+  const capture = async key => {
+    if (process.env.SHOTS) await page.screenshot({path: resolve(process.env.SHOTS, (phone ? "mobile-" : "desktop-") + key + ".png")})
+  }
+  await capture("welcome")
+  if (phone) {
+    await click(263)
+  } else {
+    await click(253)
+    await button(263).waitFor()
+    const name = page.getByRole("textbox")
+    await name.fill("Plasma Unlimited")
+    await click(254, 273)
+    assert.equal(await name.inputValue(), "Plasma Unlimited")
+    await name.press("Enter")
+  }
   await ready()
+  if (!phone) await page.getByRole("button", { name: "Lab ID, Plasma Unlimited" }).waitFor()
+  await capture("start")
+  await page.reload()
+  await ready()
+  assert.equal(await button(263).count(), 0)
+  await click(252)
+  assert.equal(await page.getByRole("textbox").inputValue(), phone ? "" : "Plasma Unlimited")
+  await click(12)
+  if (!phone) await page.getByRole("button", { name: "Lab ID, Plasma Unlimited" }).waitFor()
+  await capture("lab")
   await pending(() => frames.length > 0, "first live board")
-  return { page, button, click, frames, meta, ready }
+  return { page, button, click, frames, meta, ready, capture, phone }
 }
 
 async function multiplayer(a, b) {
@@ -98,18 +133,54 @@ async function multiplayer(a, b) {
   console.log("Two browsers share a drive and see live rank changes")
 }
 
-async function playNotes(p) {
-  const { click, page, button } = p
-  const loaded = page.waitForResponse(r => r.url().endsWith("/notes/0.mp3") && r.ok())
-  await click(6, 520, 530)
-  await loaded
-  await button(526).waitFor({ timeout: 14000 })
-  await click(526)
-  await button(527).waitFor()
-  await click(527, 524, 12)
-  await click(500, 507, 500, 30, 30, 30, 30, 30)
-  assert.ok(await button(1).isVisible())
-  console.log("Touch controls, real voice media, both endings and empty-wallet purchases")
+async function shortcuts(p) {
+  const { click, button, page, capture } = p
+  await page.bringToFront()
+  await click(7, 26, 15, 779)
+  await capture("locked")
+  await click(29)
+  await button(59).waitFor()
+  await click(829)
+  await capture("equipment-last")
+  await click(919, 12)
+  await button(919).waitFor()
+  await click(12)
+  await click(6, 252, 12)
+  await button(206).waitFor()
+  await click(12, 7, 27, 12)
+  await button(26).waitFor()
+  await click(12, 286)
+  for (let i=0; i<15 && !await page.getByRole("button", { name: "Claim order" }).count(); i++) {
+    await click(1)
+    if (await button(28).count()) break
+  }
+  await click(4, 28)
+  await button(30).waitFor()
+  await capture("order")
+  await click(30)
+  await page.getByRole("button", { name: "Claim order" }).waitFor()
+  await click(4, 800)
+  await capture("equipment")
+  await click(860)
+  await button(29).waitFor()
+  await click(29, 21, 840, 12, 286, 360, 361, 368, 20)
+  await button(930).waitFor()
+  await capture("trip")
+  await page.getByRole("button", { name: "Pick up Keith's souvenir" }).waitFor({ timeout: 17000 })
+  await capture("arrived")
+  await click(930, 364, 12)
+  await button(930).waitFor({ state: "detached" })
+  await button(30).waitFor()
+  console.log("Orders, research, nested panels and a full field trip work on " + (p.phone ? "touch" : "desktop"))
+}
+
+async function touchShop(p) {
+  const { click, button } = p
+  await click(6)
+  assert.equal(await button(520).count(), 0)
+  await click(12, 500, 507, 500, 30, 30, 30, 30, 30)
+  await button(1).waitFor()
+  console.log("Touch controls, inbox and empty-wallet purchases")
 }
 
 async function accounts(p, other) {
@@ -280,11 +351,13 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium" })
   const a = await client(), b = await client(true)
   await multiplayer(a, b)
-  await playNotes(b)
+  await touchShop(b)
   await accounts(a, b)
   await conflict(a)
   await portability(a)
   await deviceSync(a)
+  await shortcuts(a)
+  await shortcuts(b)
   assert.deepEqual(errors, [])
 } catch (error) {
   console.error(log.slice(-1024))

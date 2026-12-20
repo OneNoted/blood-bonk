@@ -1,7 +1,7 @@
 namespace bonk
 
 copy enum Screen {
-    Floor, Inbox, Record, Archive, Medals, Closet, Projects, Settings, Instructions, League,
+    Floor, Equipment, Inbox, Record, Archive, Medals, Closet, Projects, Settings, Instructions, League,
     Playing, Result, Away, Publish, Grants, Confirm, Filed, Restart, Import, Finale, Profile, Avatar, Switch, Conflict, Pals, Guide, Trip, Map, Soda, Menu, Choir, Samples
 }
 
@@ -65,8 +65,12 @@ struct Session {
     prefs: Preferences = Preferences {}
     live: Live = Live {}
     cloud: Cloud = Cloud {}
+    sync: Sync = Sync {}
     screen: Screen = .Floor
-    previous: Screen = .Floor
+    trail: [ReturnPoint;4] = [ReturnPoint {};4]
+    depth: u64 = 0
+    guided: i32 = 0
+    guide_until: f64 = 0.0
     trial: Trial = Trial {}
     todo: Queue = Queue {}
     audio: Music = Music {}
@@ -87,10 +91,9 @@ struct Session {
     tape: Tape = Tape {}
     shaker: Shaker = Shaker {}
     deck: Deck = Deck {}
-    dubs: Dubs = Dubs {}
+    legacy: LegacyRewards = LegacyRewards {}
     experiments: Experiments = Experiments {}
     printed: f64 = -12.0
-    booth: Booth = Booth {}
     picked: u64 = SLOTS
     pet_id: u64 = 1
     confirm_pet: bool = false
@@ -212,7 +215,7 @@ fn locate(a: Session, x: i32, y: i32) -> i32 {
 fn zone(mut a: Session, id: i32, x: i32, y: i32, w: i32, h: i32, label: [u8]) -> bool {
     if a.used >= 64 { return false }
     let slot = Spot { id,x,y,w,h }
-    let key = a.checksum * 31u32 + id.to_u32() + x.to_u32()*97u32 + y.to_u32()*211u32
+    let key = a.checksum * 31u32 + id.to_u32() + x.to_u32()*97u32 + y.to_u32()*211u32 + w.to_u32()*13u32 + h.to_u32()*47u32
     for i in 0..label.len {
         if i >= 63 || label[i] == 0 { break }
         slot.name[i] = label[i]
@@ -225,6 +228,11 @@ fn zone(mut a: Session, id: i32, x: i32, y: i32, w: i32, h: i32, label: [u8]) ->
 }
 
 fn change(mut a: Session, panel: Screen) {
+    if panel==.Floor { a.depth = 0 }
+    else if a.depth<a.trail.len && linked_screen(a.screen,panel) {
+        a.trail[a.depth] = ReturnPoint {parent:a.screen,child:panel,sheet:a.sheet,page:a.page2,filter:a.sub}
+        a.depth += 1
+    }
     a.screen = panel
     a.held = 0
     a.hover = 0
@@ -258,7 +266,7 @@ fn refresh(mut a: Session) {
     a.p = output(a.lab,DATA)
     pal_power(mut a.p,a.dish)
     postcard_power(mut a.p,a.trip)
-    audio_bonus(mut a.p,a.dubs)
+    legacy_bonus(mut a.p,a.legacy)
     sample_power(mut a.p,a.experiments)
     a.regular = a.p
     bottle_bonus(mut a.p,a.fountain,a.lab)

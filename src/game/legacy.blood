@@ -1,0 +1,37 @@
+namespace bonk
+
+const LEGACY_REWARDS: u64 = 18
+
+struct LegacyRewards {
+    endings: [u32;LEGACY_REWARDS] = [0;LEGACY_REWARDS]
+    latest: u64 = 0
+}
+
+fn valid_legacy(d: LegacyRewards) -> bool {
+    if d.latest>=LEGACY_REWARDS { return false }
+    for i in 0..LEGACY_REWARDS { if d.endings[i]>3 { return false } }
+    true
+}
+
+fn legacy_bonus(mut p: Power, d: LegacyRewards) {
+    let taps = 0.0
+    let production = 0.0
+    for i in 0..LEGACY_REWARDS {
+        if d.endings[i]%2==1 { taps += 0.03 }
+        if d.endings[i]>=2 { production += 0.03 }
+    }
+    p.tap *= 1.0+taps
+    p.rate *= 1.0+production
+    for i in 0..STATIONS { p.each[i] *= 1.0+production }
+}
+
+test "existing v4 rewards still count toward production and taps" {
+    let rewards = LegacyRewards {}
+    rewards.endings[0] = 3
+    rewards.endings[1] = 2
+    let p = Power { rate:100.0, tap:100.0 }
+    legacy_bonus(mut p,rewards)
+    assert p.tap==103.0 && p.rate==106.0
+    rewards.endings[1] = 4
+    assert !valid_legacy(rewards)
+}

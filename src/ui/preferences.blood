@@ -61,7 +61,7 @@ const LESSONS: [Lesson;10] = [
     },
     Lesson {
         name: b"Research", art: TUBE
-        lines: b"Own 5 and 25 of a machine to reveal upgrades. Machine output doubles at 10, 25, 50, 100 and 200 owned."
+        lines: b"Tap a machine's picture to check its upgrades. Own 5 and 25 to unlock research. A green dot means you can afford a study."
         hint: b"Reply to mail for tasks and prizes. Kit's perks are permanent."
     },
     Lesson {
@@ -72,7 +72,7 @@ const LESSONS: [Lesson;10] = [
     Lesson {
         name: b"The Annex", art: STAR
         lines: b"Match two identical pals to grow a bigger one. Try different species at the same level. Give your favorite a job beside Globert."
-        hint: b"Send Keith on trips. He drives while you're away."
+        hint: b"Send Keith on a trip. Tap the bus by your drops when he returns."
     },
     Lesson {
         name: b"Drinks and music", art: SOUND
@@ -87,11 +87,11 @@ const LESSONS: [Lesson;10] = [
     Lesson {
         name: b"The black box", art: TUBE
         lines: b"Buy a Theranos box. Tap it in the lab to analyze one drop. Each new result permanently boosts gear by 1.5%."
-        hint: b"Check the journal for your results and the inbox for voice notes."
+        hint: b"Check the journal for results and the inbox for assignments."
     },
     Lesson {
         name: b"Keep your lab", art: FLOPPY
-        lines: b"Open Lab ID in Settings to pick a name and add a passkey for other devices. Guest IDs stay in this browser."
+        lines: b"Tap your name at the top to change your Lab ID or add a passkey for other devices. Guest access stays in this browser."
         hint: b"Export a copy before clearing your browser data."
     },
     Lesson {

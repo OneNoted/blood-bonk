@@ -1,0 +1,201 @@
+namespace examples
+
+fn shop(mut b: Lab) {
+    click(mut b,[30,30,32,1])
+    assert b.state.lab.drops.floor()==1.0
+    bonks(mut b,100)
+    hold(mut b,30,17)
+    assert income(b)>0.0
+    for i in 0..32 { click(mut b,[30]) }
+    assert has(b,1) && has(b,30) && !has(b,12)
+    click(mut b,[21,601,601,601,1])
+    assert has(b,1) && has(b,21) && !has(b,12)
+}
+
+fn annex(mut b: Lab) {
+    bonks(mut b,24)
+    click(mut b,[30,286,287,295,296,288,337,341,12,360,361,12])
+    click(mut b,[400,402,403,404,406,12])
+    assert labelled(b,408,b"Glitch slush")
+    click(mut b,[400,407,410,406])
+    assert labelled(b,406,b"Replace")
+    click(mut b,[406,12])
+    assert labelled(b,408,b"Founder fuel")
+    let file = backup(mut b)
+    reload(mut b,file,106.0)
+    click(mut b,[190,286,360,365,366,361])
+    step(mut b,6.0)
+    click(mut b,[364,363,12])
+    assert !has(b,408)
+}
+
+fn compose(mut b: Lab) {
+    click(mut b,[286,440,448])
+    press(mut b,81)
+    press(mut b,82)
+    click(mut b,[479,445,447,444,12])
+    let file = backup(mut b)
+    reload(mut b,file,0.0)
+    assert speaker(mut b,90)
+    click(mut b,[286,440])
+    assert labelled(b,450,b"C3") && labelled(b,451,b"A3") && labelled(b,452,b"B4")
+    click(mut b,[444,12])
+    let _ = speaker(mut b,44)
+    assert !b.state.tape.enabled
+}
+
+fn inventory(mut b: Lab) {
+    let stock = [bonk.Spot {};bonk.STATIONS]
+    let pages = if b.mobile { 8 } else { 6 }
+    for i in 0..pages {
+        let page: i64 = 500+i.to_i64()
+        click(mut b,[page])
+        for j in 0..bonk.STATIONS {
+            let item = control(b,30+j.to_i32())
+            if item.id!=0 {
+                assert stock[j].id==0
+                stock[j] = item
+            }
+        }
+    }
+    for i in 0..bonk.STATIONS {
+        assert stock[i].id!=0
+        for j in 0..i { assert !equal(stock[i].name,stock[j].name) }
+    }
+    click(mut b,[14])
+    assert has(b,30) && has(b,45)
+    click(mut b,[13])
+    assert has(b,59)
+}
+
+fn discoveries(mut b: Lab) {
+    bonks(mut b,31)
+    click(mut b,[240,241,240])
+    assert !has(b,240)
+    bonks(mut b,45)
+    step(mut b,7.0)
+    click(mut b,[550])
+    bonks(mut b,46)
+    assert !has(b,550) && income(b)>0.0
+    let before = backup(mut b)
+    let drops = b.state.lab.drops
+    let rate = income(b)
+    reload(mut b,before,0.0)
+    assert drops==b.state.lab.drops && rate==income(b)
+    step(mut b,17.0)
+    assert income(b)==0.0
+    click(mut b,[45,551])
+    assert !has(b,551)
+    click(mut b,[7,552])
+    assert slides(b)==1
+    click(mut b,[12,12])
+    step(mut b,121.0)
+    click(mut b,[551,7,552])
+    assert slides(b)==2
+    let after = backup(mut b)
+    reload(mut b,after,0.0)
+    click(mut b,[7,552])
+    assert slides(b)==2
+    for i in 0..bonk.SPECIES { assert b.state.experiments.slides[i]==after.experiments.slides[i] }
+}
+
+fn mail(mut b: Lab) {
+    bonks(mut b,26)
+    click(mut b,[6,210,141])
+    step(mut b,4.0)
+    assert !has(b,203)
+    bonks(mut b,20)
+    step(mut b,1.0)
+    click(mut b,[203])
+    assert !has(b,203)
+    let file = backup(mut b)
+    reload(mut b,file,0.0)
+    click(mut b,[6,208,210])
+    assert !has(b,203) && !has(b,140)
+}
+
+fn reset(mut b: Lab) {
+    bonks(mut b,12)
+    click(mut b,[10,186,185,197,188])
+    assert labelled(b,197,b"Cancel") && labelled(b,185,b"Export current lab")
+    assert !has(b,190)
+    step(mut b,1.05)
+    assert labelled(b,190,b"Erase lab")
+    click(mut b,[197,12])
+    assert b.state.lab.drops.floor()==12.0
+    let file = backup(mut b)
+    click(mut b,[10,188])
+    step(mut b,1.05)
+    click(mut b,[190])
+    assert b.state.lab.drops==0.0
+    let empty = backup(mut b)
+    assert empty.lab.drops!=file.lab.drops
+    reload(mut b,file,0.0)
+    assert b.state.lab.drops.floor()==12.0
+}
+
+fn publish(mut b: Lab) {
+    for i in 0..24 {
+        let save = bonk.Record {}
+        assert scenario(mut save,i.to_u32())
+        reload(mut b,save,0.0)
+        step(mut b,0.7)
+        click(mut b,[25])
+        if b.mobile { click(mut b,[507]) } else { click(mut b,[505]) }
+        assert has(b,59)
+        let _ = backup(mut b)
+    }
+    click(mut b,[4,190,21,17])
+    assert labelled(b,190,b"Post-AGI")
+    click(mut b,[190,197,190,190,130,190])
+    assert b.state.lab.drops==0.0 && income(b)==0.0
+    let file = backup(mut b)
+    reload(mut b,file,0.0)
+    click(mut b,[7,552])
+    assert slides(b)==bonk.SPECIES
+    click(mut b,[12,12,286,287,288])
+    for i in 0..bonk.CREATURES { assert has(b,306+i.to_i32()) }
+}
+
+fn research(mut b: Lab) {
+    bonks(mut b,51)
+    click(mut b,[21,26,700])
+    assert has(b,600)
+    click(mut b,[600])
+    assert !has(b,600)
+    click(mut b,[15,780])
+    assert labelled(b,779,b"Disaster recovery")
+    click(mut b,[779,16,12])
+    assert labelled(b,700,b"Vibe coding")
+    click(mut b,[12])
+    assert has(b,1) && !has(b,600)
+}
+
+fn chat(mut b: Lab) {
+    bonks(mut b,16)
+    click(mut b,[30,3])
+    if b.mobile {
+        assert labelled(b,3,b"Keep chatting")
+        click(mut b,[3,3,190])
+    } else { click(mut b,[3,3]) }
+    assert has(b,1) && labelled(b,3,b"Talk to Dr. Clot")
+}
+
+@export("play")
+fn play(mut pixels: [u32], mut font: [u8], mobile: bool, test_id: i32, mut result: bonk.Record) {
+    metrics(mut font)
+    let b = Lab {pixels,font,mobile}
+    start(mut b)
+    if test_id==0 { shop(mut b) }
+    else if test_id==1 { annex(mut b) }
+    else if test_id==2 { compose(mut b) }
+    else if test_id==3 { inventory(mut b) }
+    else if test_id==4 { discoveries(mut b) }
+    else if test_id==5 { mail(mut b) }
+    else if test_id==6 { reset(mut b) }
+    else if test_id==7 { publish(mut b) }
+    else if test_id==8 { research(mut b) }
+    else if test_id==9 { chat(mut b) }
+    else { assert false }
+    result = backup(mut b)
+}

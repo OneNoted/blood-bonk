@@ -24,7 +24,14 @@ fn window(r: Canvas, mut a: Session, label: [u8], glyph: u64, h: i32, phone: i32
     box(r,x+7,y+4,width-14,1,MUTED)
     put(r,a.art.icons[glyph],x+11,y+(cy-24)/2,24,24)
     fit(r,x+43,y+cy/2-5,width-60-close,label,WHITE,TITLE,false)
-    square(r,mut a,CLOSE,ESC,x+width-close-7,y+(cy-close)/2,close,b"Close",false)
+    if show_back(a) {
+        let left = x+width-close-7
+        let up = y+(cy-close)/2
+        let hot = zone(mut a,CLOSE,left,up,close,close,b"Back")
+        capsule(r,left,up,close,close,if hot { SEAFOAM } else { FOG },WHITE,STEEL)
+        arrow(r,left+close/2-5,up+close/2-2,-1,7,INK)
+        box(r,left+close/2-3,up+close/2-3,11,3,INK)
+    } else { square(r,mut a,CLOSE,ESC,x+width-close-7,y+(cy-close)/2,close,b"Close",false) }
     Window { x,y,w:width,h:height,cx:r.w/2,bottom:y+height }
 }
 
@@ -118,6 +125,8 @@ fn archive_view(r: Canvas, mut a: Session) {
         chip(r,x,w.bottom-72,b"FILED",PINE)
     } else if order_ready(a.lab) {
         button(r,mut a,CONTINUE,x,top+37,wide,42,b"Claim reward",GOLD)
+    } else if order_link(job.metric).len>0 {
+        button(r,mut a,FIND_ORDER,x,top+37,wide,42,order_link(job.metric),MINT)
     } else {
         let count = tag(b"Filed ",a.lab.order,b" of ")
         digits(mut count,ORDERS)
@@ -245,12 +254,17 @@ fn abstract_view(r: Canvas, mut a: Session, w: Window) {
         } else {
             price_button(r,a,x+half+14,base+2,half-12,h-2,study.cost,0,STATIONS,false,false,false)
         }
-    } else { button(r,mut a,ALL_PROJECTS,x,base,wide,h,b"Back to library",MINT) }
+    } else if !have && study.station>=0 {
+        let half = (wide-6)/2
+        let label = joined(b"Find ",DATA.gear[study.station.to_u64()].name)
+        button(r,mut a,ALL_PROJECTS,x,base,half,h,b"Library",FROST)
+        button(r,mut a,FIND_GEAR,x+half+6,base,half,h,label.bytes,MINT)
+    } else { button(r,mut a,ALL_PROJECTS,x,base,wide,h,b"Research library",MINT) }
     pager(r,mut a,x,w.bottom-if a.portrait { 46 } else { 36 },wide,a.sheet,STUDIES,true)
 }
 
 fn projects_view(r: Canvas, mut a: Session) {
-    if a.sub==1 {
+    if a.sub!=0 {
         let w = window(r,mut a,b"Research library",TUBE,329,422)
         abstract_view(r,mut a,w)
         return

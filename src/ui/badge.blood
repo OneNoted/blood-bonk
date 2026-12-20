@@ -1,0 +1,113 @@
+namespace bonk
+
+const GUEST: i32 = 263
+
+fn short_name(r: Canvas, name: Label, limit: i32) -> Label {
+    if width(r,name.bytes,SMALL)<=limit { return name }
+    let v = name
+    while v.n>0 && width(r,v.bytes,SMALL)>limit-width(r,b"...",SMALL) {
+        v.n -= 1
+        v.bytes[v.n] = 0
+    }
+    add(mut v,b"...")
+    v
+}
+
+fn identity_badge(r: Canvas, mut a: Session, x: i32, y: i32, w: i32) {
+    let c = a.cloud
+    let name = if c.id==0 { joined(b"My lab",b"") } else { lab_name(c.id,a.live.card) }
+    let label = joined(b"Lab ID, ",name.bytes)
+    let hot = zone(mut a,PROFILE,x,y,w,39,label.bytes)
+    let small = short_name(r,name,w-45)
+    let online = a.live.connected
+    let status = if c.status==4 { joined(b"Two saves",b"") }
+        else if !online { joined(if a.age<5.0 { b"Connecting" } else { b"Offline" },b"") }
+        else { tag_id(c.id) }
+    capsule(r,x,y,w,39,if hot { SEAFOAM } else { WHITE },WHITE,if hot { JADE } else { STEEL })
+    lab_icon(r,a,a.live.card.emblem,x+5,y+5,28)
+    fit(r,x+38,y+7,w-43,small.bytes,INK,BOLD,false)
+    rect(r,x+39,y+23,6,6,if c.status==4 { RUBY } else if online { JADE } else { DUSK })
+    fit(r,x+49,y+20,w-53,status.bytes,if c.status==4 { RUBY } else { MID },LABEL,false)
+}
+
+fn introduce(mut a: Session) {
+    if a.cloud.intro && a.screen==.Floor && a.held==0 && a.hit_age>=0.5 {
+        a.cloud.intro = false
+        welcome(mut a)
+    }
+}
+
+fn welcome_view(r: Canvas, mut a: Session) {
+    let m = a.portrait
+    let w = window(r,mut a,b"Pick your Lab ID",KEY,313,404)
+    let x = w.x+17
+    let y = w.y+if m { 68 } else { 54 }
+    let span = w.w-34
+    let c = a.cloud
+    let size = if m { 72 } else { 61 }
+    let label = if valid_name(c.draft) { lab_name(c.id,c.draft) } else { alias(c.id) }
+    let id = tag_id(c.id)
+    soft(r,x,y,span,size+16,INK)
+    rect(r,x+2,y+2,span-4,size+12,0x163746)
+    let hot = zone(mut a,PICK_ICON,x+6,y+6,size+4,size+4,b"Choose your avatar")
+    lab_icon(r,a,c.draft.emblem,x+8,y+8,size)
+    capsule(r,x+size-10,y+size-11,23,21,if hot { MINT } else { GOLD },LEMON,AMBER)
+    icon(r,a.art,COG,x+size-7,y+size-10)
+    let left = x+size+21
+    fit(r,left,y+14,span-size-35,label.bytes,WHITE,if m { LARGE } else { BIG },false)
+    text(r,left,y+size-13,id.bytes,MINT,BOLD)
+    for i in 0..27 {
+        let q = i.to_u32()
+        let bar = ((c.id>>q)&1u32)==1
+        box(r,x+span-68+i.to_i32()*2,y+size-16,if bar { 2 } else { 1 },15,if bar { ICE } else { STEEL })
+    }
+    let field_y = y+size+if m { 54 } else { 45 }
+    let h = if m { 48 } else { 37 }
+    let message = feedback(c,a.age)
+    if message.len>0 {
+        fit(r,x,field_y-21,span,message,if c.busy { PINE } else { RUBY },BOLD,false)
+    } else { text(r,x,field_y-21,b"Name on the leaderboard",MID,BOLD) }
+    well(r,x,field_y,span,h,WHITE)
+    let _ = zone(mut a,NAME_SLOT,x,field_y,span,h,b"Name on the leaderboard")
+    let next = field_y+h+if m { 13 } else { 8 }
+    button(r,mut a,SAVE_CARD,x,next,span,h,if c.busy { b"Saving..." } else { b"Save & play" },MINT)
+    let last = next+h+if m { 9 } else { 6 }
+    let half = (span-6)/2
+    button(r,mut a,GUEST,x,last,if c.capable { half } else { span },h,b"Play as guest",FROST)
+    if c.capable { button(r,mut a,RESTORE_ID,x+half+6,last,span-half-6,h,b"Sign in",FROST) }
+    let info = if c.capable { b"Tap your badge later to add a passkey." } else { b"You can change your name later." }
+    fit(r,w.cx,last+h+if m { 15 } else { 9 },span,info,MID,BODY,true)
+}
+
+test "first-time naming is optional and ordinary profile edits stay in place" {
+    let a = Session {}
+    welcome(mut a)
+    assert a.screen==.Profile && a.cloud.first
+    account_control(mut a,SAVE_CARD)
+    assert !a.cloud.busy && a.cloud.result==1
+    account_control(mut a,PICK_ICON)
+    account_control(mut a,CHANGE_ICON+3)
+    assert a.cloud.first && a.cloud.draft.emblem==3
+    account_control(mut a,GUEST)
+    assert a.screen==.Floor && !a.cloud.first
+    show_profile(mut a)
+    assert !a.cloud.first
+}
+
+test "a slow first join waits for the player to release Globert and asks once" {
+    let a = Session {}
+    a.cloud.intro = true
+    a.held = BONK
+    introduce(mut a)
+    assert a.screen==.Floor
+    a.held = 0
+    a.hit_age = 0.3
+    introduce(mut a)
+    assert a.screen==.Floor
+    a.hit_age = 1.0
+    introduce(mut a)
+    assert a.screen==.Profile && a.cloud.first
+    close(mut a)
+    introduce(mut a)
+    assert a.screen==.Floor && !a.cloud.intro
+}

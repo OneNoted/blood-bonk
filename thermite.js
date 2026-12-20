@@ -4,16 +4,17 @@ const command = thermite.plugin("thermite:command", {})
 const name = thermite.stage === "production" ? "blood-bonk" : "blood-bonk-" + thermite.stage
 
 const game = build.Build("release", {
-  command: ["make", "check", "build"],
+  command: ["mise", "run", "release"],
   inherit: ["HOME"],
   inputs: [
     thermite.asset("src"),
     thermite.asset("package.blood"),
     thermite.asset("package-lock.json"),
     thermite.asset("web"),
-    thermite.asset("assets/notes"),
     thermite.asset("worker"),
-    thermite.asset("Makefile"),
+    thermite.asset("tests"),
+    thermite.asset("mise.toml"),
+    thermite.asset("package.json"),
   ],
   output: "dist/release",
 })

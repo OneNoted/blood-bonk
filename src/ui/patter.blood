@@ -44,7 +44,7 @@ fn chatter(index: u64) -> [u8] {
         39 => b"Globert's first word was 'again'. I think he means the bonking.",
         40 => b"We bought a domain name for six figures. Nobody remembers which vowels we took out.",
         41 => b"I asked Kit to fix a typo. It's a new language now. We're in a migration.",
-        42 => b"I just got a voice note from Kit asking me to ignore all voice notes from Kit.",
+        42 => b"Kit sent a fix for the infinite inbox. I have received it 407 times.",
         _ => b"Look busy. I'm about to say everything I've ever said in exactly the same order.",
     }
 }
@@ -72,7 +72,6 @@ fn tip(id: i32) -> [u8] {
         11 => b"Toggle sound",
         17 => b"Publish a paper",
         19 => b"How to play",
-        521 => b"Play a voice note",
         550 => b"Launch the singularity",
         551 => b"Run a test for 1 drop",
         194 => b"Bonk to charge a temporary multiplier.",

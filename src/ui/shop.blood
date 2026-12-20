@@ -12,9 +12,11 @@ fn store_tab(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32, i: u64) 
     let size = if a.portrait { 21 } else { 16 }
     let offset = larger(4,(w - size-gap-width(r,name,TITLE))/2)
     put(r,a.art.icons[glyph],x+offset,y+(h-size)/2-1,size,size)
-    if i==3 && !selected && (a.trip.phase==2 || a.dish.pods>=DISPENSER) {
+    let available = i==1 && a.todo.n>0 && DATA.studies[a.todo.ids[0]].cost<=a.lab.drops
+    let delivery = i==3 && (a.trip.phase==2 || a.dish.pods>=DISPENSER)
+    if !selected && (available || delivery) {
         oval(r,x+offset+size-2,y+5,5,5,INK)
-        oval(r,x+offset+size-2,y+5,4,4,RED)
+        oval(r,x+offset+size-2,y+5,4,4,if available { MINT } else { RED })
         box(r,x+offset+size-4,y+3,2,2,WHITE)
     }
     fit(r,x+offset+size+gap,y+(h-SIZES[font_id(r,TITLE)]*3/8)/2-1,w-offset-size-gap-4,name,INK,TITLE,false)
@@ -143,19 +145,30 @@ fn store_row(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32, row: u64
         quantity(mut label,q.cost,true)
         add(mut label,b" drops")
     } else { add(mut label,b" at capacity") }
-    let hot = zone(mut a,code,x,y,w,h,label.bytes)
+    let thumb = if a.portrait { 42 } else { 36 }
+    let split = thumb+7
+    let inspect = joined(b"Inspect ",item)
+    let info = zone(mut a,if gear { INSPECT+id.to_i32() } else { STUDY_INFO+id.to_i32() },x,y,split,h,inspect.bytes)
+    let hot = zone(mut a,code,x+split,y,w-split,h,label.bytes)
     let pulse = a.buy_age < 0.34 && a.buy_id == if gear { id } else { STATIONS+id }
     let down = a.held == code && live
     let short = !live && a.age<a.missing_until && a.missing_id==if gear { id } else { STATIONS+id }
-    let fill: u32 = if short { 0xffe6dcu32 } else if pulse { SEAFOAM } else if hot { WHITE } else if live { 0xfffff5 } else { FOG }
-    soft(r,x,y,w,h,if hot { PINE } else { MID })
+    let guided = a.guided==code && a.age<a.guide_until
+    let fill: u32 = if short { 0xffe6dcu32 } else if guided { LEMON } else if pulse { SEAFOAM } else if hot { WHITE } else if live { 0xfffff5 } else { FOG }
+    soft(r,x,y,w,h,if guided { AMBER } else if hot { PINE } else { MID })
     rect(r,x+1,y+1,w-2,h-2,if hot { LAGOON } else { ALLOY })
     rect(r,x+1,y+1,w-2,h-4,fill)
     box(r,x+3,y+1,w-6,2,WHITE)
-    let thumb = if a.portrait { 42 } else { 36 }
-    let rise = if hot && a.prefs.motion { 1 } else { 0 }
+    let rise = if (hot || info) && a.prefs.motion { 1 } else { 0 }
     let delta = if pulse && a.prefs.motion { rounded(4.0*(a.buy_age*9.24).sin()) } else { 0 }
     put(r,a.art.gear[icon],x+5-delta/2,y+(h-thumb)/2-1-rise-delta/2,thumb+delta,thumb+delta)
+    inspect_mark(r,x+split-9,y+h-10,info)
+    if guided {
+        box(r,x+1,y+3,4,h-7,AMBER)
+        let dx = rounded(1.5*(time(a)*6.0).sin())
+        arrow(r,x+10+dx,y+h/2-2,1,7,INK)
+        arrow(r,x+10+dx,y+h/2-2,1,5,GOLD)
+    }
     let size = if a.portrait { 123 } else { 102 }
     let left = x + thumb+9
     let right = x+w-size-8
@@ -182,7 +195,9 @@ fn trial_row(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32, id: u64)
     let ready = ready_for(a.lab,id)
     let title = trial_name(id)
     let hot = zone(mut a,PLAY+id.to_i32(),x,y,w,h,title)
-    capsule(r,x,y,w,h,if hot { WHITE } else { FOG },WHITE,STEEL)
+    let guided = a.guided==PLAY+id.to_i32() && a.age<a.guide_until
+    capsule(r,x,y,w,h,if guided { LEMON } else if hot { WHITE } else { FOG },WHITE,if guided { AMBER } else { STEEL })
+    if guided { box(r,x+2,y+5,4,h-13,AMBER) }
     let pic: u64 = if id == 0 { 3 } else if id == 1 { STATIONS+3 } else { 6 }
     put(r,a.art.gear[pic],x+6,y+(h-40)/2-1,40,40)
     text(r,x+52,y+9,title,INK,TITLE)
@@ -288,7 +303,10 @@ fn order_card(r: Canvas, mut a: Session) {
     let y = if a.portrait { 686 } else { 353 }
     let w = if a.portrait { 368 } else { 284 }
     let ready = order_ready(a.lab)
-    let hot = zone(mut a,ORDER,x,y,w,69,if ready { b"Claim order" } else { b"Order details" })
+    let link = if a.lab.order<ORDERS && !ready { order_link(JOBS[a.lab.order].metric) } else { b"" }
+    let jump = link.len>0
+    let jump_w: i32 = if a.portrait { 100 } else { 80 }
+    let hot = zone(mut a,ORDER,x,y,if jump { w-jump_w-11 } else { w },69,if ready { b"Claim order" } else { b"Order details" })
     card(r,x,y,w,69,if ready { SEAFOAM } else if hot { WHITE } else { PAPER },WHITE,if ready { JADE } else { 0xcd956b })
     put(r,a.art.icons[if ready { CHECK } else { CLIP }],x+9,y+8,26,26)
     if a.lab.order >= ORDERS {
@@ -299,19 +317,27 @@ fn order_card(r: Canvas, mut a: Session) {
     let job = JOBS[a.lab.order]
     let value = progress(a.lab,job.metric)
     let name = tag(b"Order #",a.lab.order+1,b"")
-    add(mut name,b"    ")
-    add(mut name,job.name)
-    fit(r,x+39,y+9,w-122,name.bytes,if ready { PINE } else { RUBY },BOLD,false)
     let prize = amount(b"+",job.prize,b"")
+    if jump {
+        text(r,x+39,y+9,name.bytes,RUBY,BOLD)
+        let at = x+46+width(r,name.bytes,BOLD)
+        icon(r,a.art,DROP,at,y+6)
+        fit(r,at+18,y+9,x+w-jump_w-32-at,prize.bytes,INK,BOLD,false)
+        button(r,mut a,FIND_ORDER,x+w-jump_w-9,y+7,jump_w,34,link,MINT)
+    } else {
+        add(mut name,b"    ")
+        add(mut name,job.name)
+        fit(r,x+39,y+9,w-122,name.bytes,if ready { PINE } else { RUBY },BOLD,false)
+    }
     if ready {
         capsule(r,x+w-78,y+7,68,31,GOLD,LEMON,AMBER)
         middle(r,x+w-44,y+17,b"Claim!",INK,BOLD)
-    } else {
+    } else if !jump {
         let left = x+w-12-width(r,prize.bytes,BOLD)
         put(r,a.art.icons[DROP],left-19,y+6,16,16)
         text(r,left,y+9,prize.bytes,INK,BOLD)
     }
-    fit(r,x+39,y+26,w-52-if ready { 64 } else { 0 },job.task,INK,BODY,false)
+    fit(r,x+39,y+26,w-52-if ready { 64 } else if jump { jump_w } else { 0 },job.task,INK,BOLD,false)
     let mark = reading(value,job.target)
     right(r,x+w-13,y+47,mark.bytes,if ready { PINE } else { MID },LABEL)
     let length = w-36-larger(62,width(r,mark.bytes,LABEL))
@@ -325,6 +351,8 @@ fn dialogue(r: Canvas, mut a: Session) {
     let head = if a.prefs.motion && a.age-a.speech<0.7 { rounded((a.age*23.0).sin()) } else { 0 }
     put(r,a.art.doctor,19,360+head,48,52)
     let hover = if a.touch || a.age-a.over_at<0.45 || a.buy_age<1.6 { 0 } else { a.hover }
+    if hover>=INSPECT && hover<INSPECT+STATIONS.to_i32() { hover = GEAR+hover-INSPECT }
+    if hover>=STUDY_INFO && hover<STUDY_INFO+STUDIES.to_i32() { hover = RESEARCH+hover-STUDY_INFO }
     if hover >= GEAR && hover < GEAR+STATIONS.to_i32() {
         let id = (hover-GEAR).to_u64()
         let tip = stations_hint(id,a.p,a.lab)

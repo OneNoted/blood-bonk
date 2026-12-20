@@ -58,22 +58,39 @@ fn fast_forward(mut run: Run, seconds: u64, taps: u64, step: u64, skilled: bool)
     }
 }
 
+const CHECKPOINTS: [u64;16] = [30,60,180,300,600,1200,1800,3600,7200,14400,28800,43200,86400,172800,345600,604800]
+const MEASURES: u64 = 9
+
+@export("capacity")
+fn capacity() -> u32 { (CHECKPOINTS.len*MEASURES).to_u32() }
+
 @export("columns")
-fn columns() -> u32 { (STATIONS+8).to_u32() }
+fn columns() -> u32 { MEASURES.to_u32() }
 
 @export("simulate")
-fn simulate(mut r: Run, mut stats: [f64], time: u32, taps: u32, step: u32, skilled: bool) {
-    if stats.len<STATIONS+8 || step==0 || taps>10 { return }
-    if time == 0 { r = Run {} }
-    fast_forward(mut r, time.to_u64(), taps.to_u64(), step.to_u64(), skilled)
-    let p = output(r.lab, DATA)
-    stats[0] = r.seconds.to_f64()
-    stats[1] = r.lab.lifetime
-    stats[2] = p.rate
-    stats[3] = p.tap
-    stats[4] = r.lab.order.to_f64()
-    stats[5] = r.inputs.to_f64()
-    stats[6] = r.lab.studies.to_f64()
-    stats[7] = r.lab.drops
-    for i in 0..STATIONS { stats[8+i] = r.lab.owned[AISLE[i]].to_f64() }
+fn simulate(mut table: [f64], clicks: u32) -> u32 {
+    assert clicks>0 && clicks<=10 && table.len>=capacity().to_u64()
+    let r = Run {}
+    for row in 0..CHECKPOINTS.len {
+        let at = CHECKPOINTS[row]
+        let step: u64 = if at<=1800 { 1 } else if at<=14400 { 3 } else if at<=43200 { 6 } else { 15 }
+        fast_forward(mut r,at-r.seconds,clicks.to_u64(),step,clicks>=4)
+        assert r.seconds==at
+        let p = output(r.lab,DATA)
+        let types = 0u64
+        for i in 0..STATIONS { if r.lab.owned[i]>0 { types += 1 } }
+        let offset = row*MEASURES
+        table[offset] = r.seconds.to_f64()/60.0
+        table[offset+1] = r.lab.lifetime
+        table[offset+2] = p.rate
+        table[offset+3] = p.tap
+        table[offset+4] = r.lab.order.to_f64()
+        table[offset+5] = r.inputs.to_f64()
+        table[offset+6] = r.lab.studies.to_f64()
+        table[offset+7] = r.lab.drops
+        table[offset+8] = types.to_f64()
+        for i in 0..MEASURES { assert valid_number(table[offset+i]) }
+        if types==STATIONS { return (row+1).to_u32() }
+    }
+    CHECKPOINTS.len.to_u32()
 }

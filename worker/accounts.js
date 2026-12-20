@@ -14,8 +14,6 @@ export function cookie(request) {
   return request.headers.get("Cookie")?.match(/(?:^|;\s*)bonk-lab=([0-9a-f-]{36})(?:;|$)/)?.[1]
 }
 
-const lifetime = 365 * 24 * 60 * 60
-
 export function sessionFor(db, key) {
   const identity = key && db.get("session:" + key)
   if (identity?.expires > Date.now()) return identity.account
@@ -23,7 +21,8 @@ export function sessionFor(db, key) {
   return null
 }
 
-export function establish(db, account, url, data, previous) {
+export function establish(db, account, url, data, wasm, previous) {
+  const lifetime = wasm.session_seconds()
   const sid = crypto.randomUUID()
   const secure = url.protocol === "https:" ? "; Secure" : ""
   db.put("session:" + sid, { account, expires: Date.now() + lifetime * 1000 })
@@ -33,9 +32,8 @@ export function establish(db, account, url, data, previous) {
   return response
 }
 
-export async function beginPasskey(db, session, account, registration, url, labId) {
+export async function beginPasskey(db, session, account, registration, url, labId, wasm) {
   const rpID = url.hostname
-  if (registration && db.get("linked:" + account)) return refused(409)
   const options = registration
     ? await generateRegistrationOptions({
       rpName: "Blood Bonk",
@@ -49,7 +47,7 @@ export async function beginPasskey(db, session, account, registration, url, labI
     challenge: options.challenge,
     account,
     registration,
-    expires: Date.now() + 120000,
+    expires: Date.now() + wasm.challenge_ms(),
   })
   return reply(options)
 }

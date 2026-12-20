@@ -220,7 +220,18 @@ fn conversation(r: Canvas, mut a: Session, x: i32, y: i32, w: i32, h: i32) {
     } else {
         let proportion = (w-30)/3
         button(r,mut a,MAIL_PIN,left-4,edge-39,proportion,39,if a.box.tracked==i { b"Unpin" } else { b"Pin" },FROST)
-        let label = if job.kind==.Dress { b"Open wardrobe" } else if job.kind==.Wins || job.kind==.Tests || job.kind==.Spin || job.kind==.Sort || job.kind==.Recall || job.kind==.Perfect { b"Go to trials" } else { b"Back to lab" }
+        let label = match job.kind {
+            .Leeches => b"Find VC leech",
+            .Gear => b"Go to gear",
+            .Dress => b"Open wardrobe",
+            .Spin => b"Find Spin Class",
+            .Sort => b"Find Slide Sorter",
+            .Recall => b"Find Total Recall",
+            .Tests => b"Go to trials",
+            .Wins => b"Go to trials",
+            .Perfect => b"Go to trials",
+            _ => b"Back to lab",
+        }
         button(r,mut a,MAIL_GO,left+proportion+2,edge-39,w-30-proportion,39,label,MINT)
     }
 }
@@ -231,15 +242,14 @@ fn inbox(r: Canvas, mut a: Session) {
     let w = if a.portrait { 368 } else { 284 }
     let h = if a.portrait { 365 } else { 368 }
     let head = if a.portrait { 46 } else { 39 }
-    if a.sheet>THREADS { voice_screen(r,mut a,x,y,w,h,head); return }
     let list = a.sheet>=THREADS
     card(r,x,y,w,h,if list { PANEL } else { FOG },WHITE,DUSK)
     rect(r,x+2,y+2,w-4,head-2,NAVY)
     if list {
         put(r,a.art.icons[LETTER],x+12,y+7,head-14,head-14)
         text(r,x+head+6,y+(head-11)/2,b"Inbox",WHITE,TITLE)
-        let ww = if a.portrait { 154 } else { 121 }
-        button(r,mut a,CHANNEL,x+w-head-ww-5,y+5,ww,head-10,if unseen(a)<REELS { b"New voice notes" } else { b"Voice notes" },if unseen(a)<REELS { MINT } else { FROST })
+        let summary = tag(b"",a.unread,b" unread")
+        right(r,x+w-head-8,y+(head-10)/2,summary.bytes,if a.unread>0 { MINT } else { ALLOY },BOLD)
     } else {
         let back = zone(mut a,MAIL_BACK,x+3,y+3,head-2,head-6,b"Back to inbox")
         arrow(r,x+14,y+head/2-1,-1,7,if back { GOLD } else { WHITE })
@@ -279,8 +289,8 @@ fn pinned(r: Canvas, mut a: Session, x: i32, y: i32) {
     if v.phase!=ASSIGNED && v.phase!=DELIVERED && v.phase!=POSTED { return }
     let done = v.phase==DELIVERED
     let job = mail_task(i,v.choice)
-    let label = if done { joined(b"Parcel from ",sender(i)) } else { joined(job.label,b"   ") }
-    if !done { add(mut label,ratio(v.progress,job.n).bytes) }
+    let label = if done { joined(b"Open parcel from ",sender(i)) } else { joined(sender(i),b"   /   ") }
+    if !done { add(mut label,job.label); add(mut label,b"   "); add(mut label,ratio(v.progress,job.n).bytes) }
     let w = smaller(240,width(r,label.bytes,LABEL)+38)
     let left = x+180-w/2
     let top = y+154

@@ -1,0 +1,94 @@
+namespace bonk
+
+struct Sync {
+    incoming: Receipt = Receipt {}
+    revision: u32 = 0
+    written: u32 = 0
+    synced: u32 = 0
+    sent: u32 = 0
+    baseline: u32 = 0
+    has_sync: bool = false
+    has_sent: bool = false
+    has_local: bool = false
+    touched: bool = false
+    recovered: bool = false
+    locked: bool = false
+    started: bool = false
+    switching: bool = false
+    writing: bool = false
+    remote_revision: u32 = 0
+    other: Record = Record {}
+    local_at: f64 = 0.0
+    cloud_at: f64 = 0.0
+    previous: f64 = 0.0
+    delay: f64 = 1000.0
+}
+
+copy enum Arrival { Accept, Restore, Review }
+
+fn reconcile(s: Sync, same: bool, revision: u32, receipt: Receipt) -> Arrival {
+    if receipt.size==0 { return .Accept }
+    let follows = same && revision>s.revision && s.has_sync && s.baseline==s.synced
+    let acknowledged = same && s.has_sent && s.sent==receipt.sum
+    if !s.started {
+        if s.recovered && s.baseline!=receipt.sum { return .Review }
+        if !s.touched && (!s.has_local || follows) { return .Restore }
+    }
+    if !acknowledged && (!same || s.revision!=revision) { return .Review }
+    .Accept
+}
+
+fn remember(mut a: Session, revision: u32, sum: u32, present: bool) {
+    a.sync.revision = revision
+    a.sync.has_sent = false
+    a.sync.has_sync = present
+    a.sync.synced = sum
+    a.cloud.status = if present { 2u32 } else { 0u32 }
+}
+
+fn compare(mut a: Session, other: Record, revision: u32) {
+    a.sync.other = other
+    a.sync.remote_revision = revision
+    a.cloud.other_bonks = other.lab.taps
+    a.cloud.other_total = other.lab.lifetime
+    a.cloud.other_papers = other.lab.papers
+    a.cloud.other_time = other.time
+    a.cloud.status = 4
+    a.cloud.busy = false
+    change(mut a,.Conflict)
+}
+
+fn adopt_snapshot(mut a: Session, file: Record, revision: u32, time: f64) -> bool {
+    if !resume(mut a,file,time,true) { return false }
+    a.sync.touched = true
+    a.sync.locked = false
+    a.sync.recovered = false
+    a.sync.previous = time
+    remember(mut a,revision,0,false)
+    true
+}
+
+fn ready_to_write(a: Session) -> bool {
+    a.sync.started && !a.sync.locked && !a.sync.switching && a.cloud.status!=4 && a.cloud.id!=0
+}
+
+test "only an untouched copy may automatically follow a newer revision" {
+    let incoming = Receipt { size:8192, sum:777 }
+    let s = Sync {revision:6,has_local:true,baseline:111,synced:111,has_sync:true}
+    assert reconcile(s,true,7,incoming)==.Restore
+    assert reconcile(s,false,7,incoming)==.Review
+    s.touched = true
+    assert reconcile(s,true,7,incoming)==.Review
+    s.touched = false
+    s.baseline = 112
+    assert reconcile(s,true,7,incoming)==.Review
+    s.sent = 777
+    s.has_sent = true
+    assert reconcile(s,true,7,incoming)==.Accept
+    s.recovered = true
+    assert reconcile(s,true,7,incoming)==.Review
+    s.has_sent = false
+    assert reconcile(s,true,6,incoming)==.Review
+    assert reconcile(Sync {},false,1,incoming)==.Restore
+    assert reconcile(Sync {},false,0,Receipt {})==.Accept
+}

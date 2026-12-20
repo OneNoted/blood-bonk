@@ -1,0 +1,127 @@
+[tools]
+node = "26.13.1"
+rust = "1.96.1"
+
+[tasks.compiler]
+description = "Build the pinned Transfusion compiler"
+hide = true
+run = '''
+set -eu
+rev=543fb88ec255ab785ac9098b5693c81f5394a580
+compiler=".build/bloodc-$rev"
+if [ ! -x "$compiler" ]; then
+  git init -q .build/transfusion
+  git -C .build/transfusion fetch -q --depth=1 https://github.com/AfkaraLP/transfusion "$rev"
+  git -C .build/transfusion checkout -q --detach FETCH_HEAD
+  TRANSFUSION_RUNTIME=0 cargo build --locked --release --jobs 2 --manifest-path .build/transfusion/Cargo.toml
+  cp .build/transfusion/target/release/transfusion "$compiler"
+fi
+ln -sfn "bloodc-$rev" .build/bloodc
+'''
+
+[tasks.deps]
+hide = true
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.bin/wrangler"]
+run = "npm ci --no-fund --no-audit"
+
+[tasks.thermite]
+hide = true
+run = '''
+set -eu
+if [ ! -x .build/tm/thermite ]; then
+  mkdir -p .build/tm
+  curl -fsSL https://github.com/anomalyco/thermite/releases/download/v0.0.4/thermite-linux-x64.tar.gz -o .build/tm/cli.tar.gz
+  echo '2a3366a21dc91a5c4501e3aae9bf352f70c3776c6077547baad257bf5a34bd12  .build/tm/cli.tar.gz' | sha256sum --check
+  tar -xzf .build/tm/cli.tar.gz -C .build/tm
+fi
+'''
+
+[tasks.setup]
+description = "Prepare the compiler, npm dependencies and Thermite"
+depends = ["compiler", "deps", "thermite"]
+
+[tasks.build]
+description = "Build the Blood game and multiplayer Worker"
+depends = ["compiler", "deps"]
+run = '''
+set -eu
+mkdir -p dist
+bundle="$(mktemp -d dist/.blood-XXXXXX)"
+trap 'rm -rf "$bundle"' EXIT
+public="$bundle/public"
+server="$bundle/worker"
+mkdir -p "$public" "$server"
+.build/bloodc build game.start --target wasm32-unknown-unknown -o "$public/game.wasm"
+.build/bloodc build league.open --target wasm32-unknown-unknown -o "$server/world.wasm"
+node -e 'for (const path of process.argv.slice(1)) new WebAssembly.Module(require("node:fs").readFileSync(path))' "$public/game.wasm" "$server/world.wasm"
+cp web/* "$public/"
+cp worker/*.js "$server/"
+cp node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2 "$public/nunito.woff2"
+cat src/hex/LICENSE .build/transfusion/LICENSE node_modules/@fontsource-variable/nunito/LICENSE > "$public/licenses.txt"
+rm -rf dist/release
+mv "$bundle" dist/release
+'''
+
+[tasks.dev]
+description = "Serve a local lab at localhost:8787"
+depends = ["build"]
+run = 'node_modules/.bin/wrangler dev --local --infer-origin-from-routes=false --port "${PORT:-8787}"'
+
+[tasks.check]
+description = "Type check Blood and run native tests"
+depends = ["compiler"]
+run = [".build/bloodc check", ".build/bloodc test"]
+
+[tasks.release]
+description = "Build and test the release used by Thermite"
+depends = ["test"]
+
+[tasks.test]
+description = "Test native Blood, WebAssembly and save compatibility"
+depends = ["check", "build"]
+run = [
+  ".build/bloodc build examples.scenario --target wasm32-unknown-unknown -o .build/fixture.wasm",
+  "node --test tests/*.test.mjs"
+]
+
+[tasks.e2e]
+description = "Test multiplayer, cloud saves and passkeys in two Chromium labs"
+depends = ["build"]
+run = "node tests/browser.mjs"
+
+[tasks.live]
+description = "Verify assets and a guest session at blood.notes.supply"
+depends = ["build"]
+run = "node tests/live.mjs"
+
+[tasks.cover]
+description = "Render the project artwork from Blood"
+depends = ["compiler"]
+run = [
+  ".build/bloodc build cover.poster --target wasm32-unknown-unknown -o .build/cover.wasm",
+  "node scripts/cover.mjs"
+]
+
+[tasks.balance]
+description = "Simulate a shift at different click rates"
+depends = ["compiler"]
+run = [
+  ".build/bloodc build bonk.simulate --target wasm32-unknown-unknown -o .build/pace.wasm",
+  "node tests/balance.mjs"
+]
+
+[tasks.plan]
+description = "Preview the Cloudflare deployment"
+depends = ["setup"]
+run = '.build/tm/thermite plan --stage "${STAGE:-production}"'
+
+[tasks.deploy]
+description = "Deploy to Cloudflare with Thermite"
+depends = ["setup"]
+run = '.build/tm/thermite apply --yes --stage "${STAGE:-production}"'
+
+[tasks.status]
+description = "Inspect the last Thermite release"
+depends = ["thermite"]
+run = '.build/tm/thermite status --stage "${STAGE:-production}"'

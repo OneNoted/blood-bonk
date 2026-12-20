@@ -1,5 +1,23 @@
 namespace game
 
+@export("font_bytes")
+fn font_bytes() -> i32 { bonk.CELL * 95 * bonk.SIZES.len.to_i32() }
+
+@export("font_row")
+fn font_row(mut font: [u8], style: i32, widths: [f64], rgba: [u8]) {
+    assert font.len==font_bytes().to_u64() && style>=0 && style<font_count()
+    assert widths.len==95 && rgba.len==95*64*64*4
+    for i in 0..95 {
+        let start = bonk.glyph_start(style,(i+32).to_u8()).to_u64()
+        font[start] = bonk.rounded(widths[i]*4.0).to_u8()
+        for y in 0..64 {
+            let at = start+4+y*64
+            let row = (y*95+i)*64*4+3
+            for x in 0..64 { font[at+x] = rgba[row+x*4] }
+        }
+    }
+}
+
 @export("font_count")
 fn font_count() -> i32 { bonk.SIZES.len.to_i32() }
 
@@ -41,7 +59,7 @@ fn load(mut a: bonk.Session, file: bonk.Record, time: f64, imported: bool, old: 
 
 @export("save")
 fn save(mut a: bonk.Session, mut file: bonk.Record, time: f64) {
-    file = bonk.Record { lab: a.lab, prefs: a.prefs, box: a.box, circus: a.circus, dish: a.dish, trip: a.trip, fountain: a.fountain, tape: a.tape, dubs: a.dubs, experiments:a.experiments, time }
+    file = bonk.Record { lab: a.lab, prefs: a.prefs, box: a.box, circus: a.circus, dish: a.dish, trip: a.trip, fountain: a.fountain, tape: a.tape, legacy: a.legacy, experiments:a.experiments, time }
     a.save = false
 }
 
@@ -55,7 +73,12 @@ fn save_result(mut a: bonk.Session, ok: bool) {
 }
 
 @export("news")
-fn news(mut a: bonk.Session, report: bonk.News) { bonk.update_standings(mut a,report) }
+fn news(mut a: bonk.Session, report: bonk.News) -> bool {
+    if report.version!=bonk.WIRE || report.board.target==0 { return false }
+    a.sync.delay = 1000.0
+    bonk.update_standings(mut a,report)
+    report.hello
+}
 
 @export("disconnected")
 fn disconnected(mut a: bonk.Session) { a.live.connected = false; a.live.pending = 0 }
@@ -105,12 +128,16 @@ fn render(mut a: bonk.Session, mut p: [u32], font: [u8], mobile: bool) -> u32 {
 
 @export("pointer")
 fn pointer(mut a: bonk.Session, x: i32, y: i32, phase: i32, touch: bool) -> i32 {
+    if phase==1 { a.sync.touched = true }
     bonk.pointer(mut a,x,y,phase,touch)
     a.hover
 }
 
 @export("key")
-fn key(mut a: bonk.Session, code: i32, down: bool) { bonk.shortcut(mut a,code,down) }
+fn key(mut a: bonk.Session, code: i32, down: bool) {
+    if down { a.sync.touched = true }
+    bonk.shortcut(mut a,code,down)
+}
 
 @export("wheel")
 fn wheel(mut a: bonk.Session, amount: i32) {
@@ -124,6 +151,7 @@ fn focus(mut a: bonk.Session, id: i32) { a.focus = id }
 
 @export("activate")
 fn activate(mut a: bonk.Session, id: i32) {
+    a.sync.touched = true
     for k in 0..a.used {
         if a.spots[k].id == id { bonk.action(mut a,id); return }
     }
@@ -139,6 +167,7 @@ fn controls(a: bonk.Session, mut dest: [bonk.Spot]) -> u32 {
 @export("request")
 fn request(mut a: bonk.Session) -> u32 {
     let id = a.request
+    if id==5 { a.sync.locked = false }
     a.request = 0
     id
 }
@@ -146,28 +175,11 @@ fn request(mut a: bonk.Session) -> u32 {
 @export("audio_rate")
 fn audio_rate() -> i32 { bonk.SAMPLE_RATE }
 
-@export("recording")
-fn recording(a: bonk.Session) -> i32 {
-    if !bonk.recording(a) || !a.prefs.sound || a.booth.failed || a.booth.cached==a.booth.episode { return -1 }
-    a.booth.episode.to_i32()
-}
-
-@export("voice_frames")
-fn voice_frames() -> i32 { 24*bonk.SAMPLE_RATE }
-
-@export("loaded")
-fn loaded(mut a: bonk.Session, n: i32, ok: bool) {
-    if n<0 || n>=bonk.REELS.to_i32() { return }
-    if ok { a.booth.cached = n.to_u64() }
-    if n.to_u64()==a.booth.episode { a.booth.failed = !ok }
-}
-
 @export("audio")
-fn audio(mut a: bonk.Session, mut samples: [f32], pcm: [f32]) -> bool {
+fn audio(mut a: bonk.Session, mut samples: [f32]) -> bool {
     let studio = a.screen==.Choir
     let playing = if studio { a.deck.playing } else { a.prefs.music }
-    let busy = bonk.mix(mut a.audio,mut samples,playing,studio || a.tape.enabled,a.tape,a.lab.ward,a.lab.rush>0.0)
-    bonk.dub(mut a,mut samples,pcm,busy)
+    bonk.mix(mut a.audio,mut samples,playing,studio || a.tape.enabled,a.tape,a.lab.ward,a.lab.rush>0.0)
 }
 
 @export("describe")
@@ -206,6 +218,7 @@ fn name_value(a: bonk.Session, mut b: [u8]) -> u32 {
 
 @export("set_name")
 fn set_name(mut a: bonk.Session, b: [u8]) {
+    if a.cloud.busy { return }
     a.cloud.draft.name = [0;16]
     for i in 0..b.len {
         if i>=16 { a.cloud.draft.name[0] = 1; break }
@@ -213,35 +226,6 @@ fn set_name(mut a: bonk.Session, b: [u8]) {
     }
     a.cloud.feedback = 0.0
 }
-
-@export("cloud")
-fn cloud(mut a: bonk.Session, id: u32, status: u32, linked: bool, capable: bool) {
-    a.cloud.id = id
-    a.cloud.status = status
-    a.cloud.linked = linked
-    a.cloud.capable = capable
-}
-
-@export("conflict")
-fn conflict(mut a: bonk.Session, source: bonk.Record, old: bonk.OriginalRecord) -> bool {
-    let file = bonk.migrate(source,old)
-    if !bonk.valid(file) { return false }
-    a.cloud.other_bonks = file.lab.taps
-    a.cloud.other_total = file.lab.lifetime
-    a.cloud.other_papers = file.lab.papers
-    a.cloud.other_time = file.time
-    a.cloud.status = 4
-    a.cloud.busy = false
-    bonk.change(mut a,.Conflict)
-    true
-}
-
-@export("cloud_result")
-fn cloud_result(mut a: bonk.Session, status: u32) {
-    bonk.outcome_cloud(mut a,status)
-    if a.screen==.Conflict && status==0 { bonk.change(mut a,.Floor) }
-}
-
 
 @export("copied")
 fn copied(mut a: bonk.Session) {

@@ -1,0 +1,117 @@
+namespace bonk
+
+const FIND_ORDER: i32 = 28
+const FIND_GEAR: i32 = 29
+
+struct ReturnPoint {
+    parent: Screen = .Floor
+    child: Screen = .Floor
+    sheet: u64 = 0
+    page: u64 = 0
+    filter: u64 = 0
+}
+
+fn linked_screen(from: Screen, to: Screen) -> bool {
+    if from==.Inbox {
+        return to==.Profile || to==.Settings || to==.Record || to==.League || to==.Closet || to==.Medals || to==.Instructions || to==.Soda
+    }
+    if from==.Equipment { return to==.Projects }
+    if from==.Record { return to==.Archive || to==.Projects || to==.Publish || to==.Samples || to==.Grants || to==.League }
+    if from==.Settings { return to==.Profile || to==.Instructions }
+    from==.League && to==.Profile
+}
+
+fn has_parent(a: Session) -> bool {
+    a.depth>0 && a.trail[a.depth-1].child==a.screen
+}
+
+fn show_back(a: Session) -> bool {
+    let v = a.screen
+    has_parent(a) || v==.Avatar || v==.Switch || v==.Menu || v==.Guide || v==.Map ||
+        v==.Confirm || v==.Restart || v==.Import || (v==.Projects && a.sub==1)
+}
+
+fn return_to_parent(mut a: Session) {
+    a.depth -= 1
+    let dest = a.trail[a.depth]
+    change(mut a,dest.parent)
+    a.sheet = dest.sheet
+    a.page2 = dest.page
+    a.sub = dest.filter
+}
+
+fn guide_to(mut a: Session, code: i32) {
+    a.guided = code
+    a.guide_until = a.age+6.0
+}
+
+fn find_station(mut a: Session, id: u64) {
+    if id>=STATIONS { return }
+    change(mut a,.Floor)
+    show_tab(mut a,0)
+    for k in 0..STATIONS {
+        if AISLE[k]==id {
+            a.page = k/row_count(a)
+            guide_to(mut a,GEAR+id.to_i32())
+            return
+        }
+    }
+}
+
+fn order_link(metric: Metric) -> [u8] {
+    match metric {
+        .Station { id } => b"Find gear",
+        .Study => b"Research",
+        .Units => b"Gear",
+        .Rate => b"Gear",
+        .Rush => b"Rush info",
+        _ => b"",
+    }
+}
+
+fn follow_order(mut a: Session) {
+    if a.lab.order>=ORDERS || order_ready(a.lab) { return }
+    let metric = JOBS[a.lab.order].metric
+    change(mut a,.Floor)
+    match metric {
+        .Station { id } => find_station(mut a,id),
+        .Study => {
+            show_tab(mut a,1)
+            a.page = 0
+            if a.todo.n>0 { guide_to(mut a,RESEARCH+a.todo.ids[0].to_i32()) }
+        },
+        .Units => { show_tab(mut a,0); a.page = 0 },
+        .Rate => show_tab(mut a,0),
+        .Rush => { change(mut a,.Instructions); a.sheet = 1 },
+        _ => {},
+    }
+}
+
+test "order links follow the actual rack position on phones and desktops" {
+    let a = Session {}
+    a.tab = 3
+    a.lab.order = 8
+    for mode in 0..2 {
+        a.portrait = mode==1
+        follow_order(mut a)
+        assert a.tab==0 && a.page==1 && a.guided==GEAR+3
+        find_station(mut a,14)
+        assert a.page==27/row_count(a)
+    }
+    a.lab.order = 3
+    follow_order(mut a)
+    assert a.tab==1
+}
+
+test "nested pages come back to the same conversation and rankings tab" {
+    let a = Session {screen:.Inbox,sheet:4,sub:1,page2:2}
+    change(mut a,.League)
+    a.sub = 2
+    show_profile(mut a)
+    close(mut a)
+    assert a.screen==.League && a.sub==2
+    close(mut a)
+    assert a.screen==.Inbox && a.sheet==4 && a.sub==1 && a.page2==2
+    close(mut a)
+    assert a.screen==.Floor && a.depth==0
+}

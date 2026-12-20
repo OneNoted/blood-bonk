@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers"
 import league from "./world.wasm"
 import { beginPasskey, finishPasskey, cookie, sessionFor, establish, reply, refused } from "./accounts.js"
 
+const encoder = new TextEncoder()
 const paths = new Set(["/live", "/join", "/save", "/profile", "/link", "/login", "/verify", "/signout"])
 
 export default {
@@ -28,6 +29,7 @@ export class World extends DurableObject {
     this.profile = wasm.blood_alloc(wasm.profile_size(), 8)
     this.out = wasm.blood_alloc(wasm.news_size(), 8)
     this.card = wasm.blood_alloc(wasm.card_size(), 8)
+    this.text = wasm.blood_alloc(wasm.archive_limit(), 8)
     this.buffer = wasm.blood_alloc(wasm.save_bytes(), 8)
     this.db = ctx.storage.kv
     const previous = this.db.get("board")
@@ -64,8 +66,8 @@ export class World extends DurableObject {
     if (!id) {
       let seed
       do {
-        seed = crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff
-      } while (this.db.get("id:" + (seed | 1)))
+        seed = wasm.profile_seed(crypto.getRandomValues(new Uint32Array(1))[0])
+      } while (this.db.get("id:" + seed))
       const flags = wasm.open(this.board, this.profile, this.out, seed, Date.now() / 1000, Math.max(1, this.online()), 0, true)
       if (flags & 2) this.persistBoard()
       this.db.put(account, data.slice().buffer)
@@ -95,21 +97,18 @@ export class World extends DurableObject {
 
   save(account, input) {
     const { id, rev, data } = input
-    if (id !== this.ensurePlayer(account)) return refused(401)
     const key = "save:" + account
     const current = this.db.get(key)
-    if ((current?.rev ?? 0) !== rev) {
-      if (data === current?.data && current) return reply({ rev: current.rev })
-      return reply(this.details(account), 409)
-    }
-    if (typeof data !== "string" || data.length > this.wasm.save_bytes() * 2) return refused()
-    const [sum, raw] = JSON.parse(data)
-    if (typeof raw !== "string" || !Number.isInteger(sum)) return refused()
-    const record = Uint8Array.from(atob(raw), char => char.charCodeAt(0))
-    if (record.length !== this.wasm.save_bytes()) return refused()
-    this.bytes(this.buffer, record.length).set(record)
-    const version = this.wasm.check_save(this.buffer, this.buffer, record.length, sum, this.buffer)
-    if (!version || current?.version > version) return refused()
+    const wasm = this.wasm
+    if (typeof id !== "number" || typeof rev !== "number" || typeof data !== "string") return refused()
+    const result = wasm.revision(id, this.ensurePlayer(account), rev, current?.rev ?? 0, current?.data === data)
+    if (result === 200) return reply({ rev: current.rev })
+    if (result === 409) return reply(this.details(account), 409)
+    if (result) return refused(result)
+    const { read, written } = encoder.encodeInto(data, this.bytes(this.text, wasm.archive_limit()))
+    if (read !== data.length || !wasm.unpack(this.text, written, this.buffer, wasm.save_bytes())) return refused()
+    const version = wasm.receive_save(this.buffer, this.buffer, current?.version ?? 0)
+    if (!version) return refused()
     const snapshot = { rev: rev + 1, data, version }
     if (current) this.db.put("backup:" + account, current)
     this.db.put(key, snapshot)
@@ -133,13 +132,15 @@ export class World extends DurableObject {
     const path = url.pathname
     const sid = cookie(request)
     const account = sessionFor(this.db, sid)
+    const linked = (path === "/link" || path === "/signout") && account && this.db.get("linked:" + account)
+    const denied = this.wasm.access(path === "/join", !!account, path === "/link", path === "/signout", !!linked)
+    if (denied) return refused(denied)
     if (path === "/join") {
       if (account) return reply(this.details(account))
       const owner = sid && this.db.get(sid) && !this.db.get("moved:" + sid) ? sid : crypto.randomUUID()
       if (owner === sid) this.db.put("moved:" + sid, true)
-      return establish(this.db, owner, url, this.details(owner))
+      return establish(this.db, owner, url, { ...this.details(owner), fresh: owner !== sid }, this.wasm)
     }
-    if (!account) return refused(401)
     if (path === "/live") {
       const [client, server] = Object.values(new WebSocketPair())
       server.serializeAttachment({ key: account, sid })
@@ -155,7 +156,7 @@ export class World extends DurableObject {
       } catch { return refused() }
     }
     if (path === "/login" || path === "/link") {
-      return beginPasskey(this.db, sid, account, path === "/link", url, this.ensurePlayer(account))
+      return beginPasskey(this.db, sid, account, path === "/link", url, this.ensurePlayer(account), this.wasm)
     }
     if (path === "/verify" || path === "/signout") {
       let next
@@ -166,13 +167,12 @@ export class World extends DurableObject {
           next = result.account
         } catch { return refused(401) }
       } else {
-        if (!this.db.get("linked:" + account)) return refused(409)
         next = crypto.randomUUID()
       }
       for (const peer of this.ctx.getWebSockets(account)) {
         if (peer.deserializeAttachment().sid === sid) peer.close(1000, "Session changed")
       }
-      return establish(this.db, next, url, this.details(next), sid)
+      return establish(this.db, next, url, this.details(next), this.wasm, sid)
     }
     return refused(404)
   }
@@ -201,15 +201,13 @@ export class World extends DurableObject {
     const changes = wasm.open(this.board, this.profile, this.out, 0, now / 1000, connected, value, hello)
     if (changes & 1) this.db.put(key, account.slice().buffer)
     if (changes & 2) this.persistBoard()
-    const frame = this.bytes(this.out, wasm.news_size()).slice().buffer
-    if (socket) socket.send(frame)
-    if (connected === 1 && socket && this.ctx.getWebSockets().length === 1) return
-    if (hello || !socket || changes) {
-      if (hello) wasm.presence(this.out, connected)
-      this.queued = { frame: hello ? this.bytes(this.out, wasm.news_size()).slice().buffer : frame, socket }
-      if (!socket || hello || (changes & 4) || now - this.lastSend >= 500) this.flush()
-      else this.timer ??= setTimeout(() => this.flush(), 500 - (now - this.lastSend))
-    }
+    const bytes = this.bytes(this.out, wasm.news_size())
+    if (socket) socket.send(bytes.slice().buffer)
+    const wait = wasm.announce(this.out, this.ctx.getWebSockets().length === 1, connected, !!socket, changes, now - this.lastSend)
+    if (wait < 0) return
+    this.queued = { frame: bytes.slice().buffer, socket }
+    if (!wait) this.flush()
+    else this.timer ??= setTimeout(() => this.flush(), wait)
   }
 
   flush() {
