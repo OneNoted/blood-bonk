@@ -77,7 +77,7 @@ fn arrive(mut a: bonk.Session, id: u32, rev: u32, linked: bool, fresh: bool, fil
     if check.size>0 && !bonk.valid(record) { return 0 }
     if !same { a.live.card = bonk.Identity {} }
     if !a.sync.started {
-        a.cloud.intro = fresh && !a.sync.has_local && !a.sync.locked && a.cloud.id==0 && rev==0
+        a.cloud.intro = fresh && !linked && !a.sync.has_local && !a.sync.locked && a.cloud.id==0 && rev==0 && check.size==0
     }
     a.cloud.id = id
     a.cloud.linked = linked

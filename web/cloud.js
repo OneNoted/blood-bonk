@@ -92,7 +92,7 @@ export function cloudStorage(io) {
 
   function arrive(next, rejected = false) {
     if (!io.active()) return false
-    const action = app.arrive(session, next.id, next.rev, !!next.linked, !!next.fresh, ...incoming(next.data), rejected)
+    const action = app.arrive(session, next.id, next.rev, !!next.linked, next.fresh !== false, ...incoming(next.data), rejected)
     if (!action) throw new Error("Invalid cloud save")
     if (action === 2) store()
     persist()

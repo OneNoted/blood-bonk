@@ -73,7 +73,13 @@ async function client(phone = false) {
   let letJoinFinish
   if (phone) {
     const waiting = new Promise(resolve => { letJoinFinish = resolve })
-    await page.route("**/join", async route => { await waiting; await route.continue() }, { times: 1 })
+    await page.route("**/join", async route => {
+      await waiting
+      const response = await route.fetch()
+      const { fresh, ...older } = await response.json()
+      assert.equal(fresh, true)
+      await route.fulfill({ response, json: older })
+    }, { times: 1 })
   }
   await page.goto(host)
   if (phone) {

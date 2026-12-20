@@ -136,7 +136,7 @@ export class World extends DurableObject {
     const denied = this.wasm.access(path === "/join", !!account, path === "/link", path === "/signout", !!linked)
     if (denied) return refused(denied)
     if (path === "/join") {
-      if (account) return reply(this.details(account))
+      if (account) return reply({ ...this.details(account), fresh: false })
       const owner = sid && this.db.get(sid) && !this.db.get("moved:" + sid) ? sid : crypto.randomUUID()
       if (owner === sid) this.db.put("moved:" + sid, true)
       return establish(this.db, owner, url, { ...this.details(owner), fresh: owner !== sid }, this.wasm)
