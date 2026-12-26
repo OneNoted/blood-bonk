@@ -112,7 +112,14 @@ run = '.build/tm/thermite plan --stage "${STAGE:-production}"'
 [tasks.deploy]
 description = "Deploy to Cloudflare with Thermite"
 depends = ["setup"]
-run = '.build/tm/thermite apply --yes --stage "${STAGE:-production}"'
+shell = "bash -eu -c"
+run = '''
+if (( $(printf %s "$PATH" | wc -c) >= 4096 )); then
+  dirs="$(type -ap node mise blood clang wasm-ld | sed 's@/[^/]*$@@' | paste -sd:)"
+  export PATH="$dirs:$(getconf PATH)"
+fi
+.build/tm/thermite apply --yes --stage "${STAGE:-production}"
+'''
 
 [tasks.status]
 description = "Inspect the last Thermite release"

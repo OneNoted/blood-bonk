@@ -50,7 +50,7 @@ The [record reader and writer](../src/game/record_io.blood) use Blood’s compil
 
 ## Host a separate lab
 
-[Anomaly's Thermite](https://github.com/anomalyco/thermite) tracks the build and calls Wrangler. The pinned Thermite download targets Linux x86-64. The stage state and account ID stay in the local `.thermite` directory. Keep that directory private.
+[Anomaly's Thermite](https://github.com/anomalyco/thermite) tracks the build and calls Wrangler. The pinned Thermite download targets Linux x86-64. Thermite truncates long environment values, so the deploy task limits paths of 4,096 bytes or more to the build tools and system utilities. The stage state and account ID stay in the local `.thermite` directory. Keep that directory private.
 
 Start with the **preview** stage. It creates a separate Worker on workers.dev, with its own player database and no custom domain. Sign in with Wrangler or supply a Cloudflare API token in the environment. Set `CLOUDFLARE_ACCOUNT_ID` in your shell to the ID of the intended account.
 
