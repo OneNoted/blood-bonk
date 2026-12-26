@@ -7,7 +7,8 @@ const ASSIGNED: u32 = 3
 const DELIVERED: u32 = 4
 const FILED: u32 = 5
 
-copy enum Request { Bonks, Gear, Leeches, Rush, Gold, Wins, Perfect, Sort, Spin, Recall, Chat, Pulse, Valve, Dress, Tests }
+@derive(Copy, Eq)
+enum Request { Bonks, Gear, Leeches, Rush, Gold, Wins, Perfect, Sort, Spin, Recall, Chat, Pulse, Valve, Dress, Tests }
 
 struct Errand { kind: Request, n: u64, label: [u8] }
 
@@ -209,4 +210,4 @@ fn correspondence() -> Vec<Letter> {
     list
 }
 
-const CONTACTS: [Letter; THREADS] = correspondence()
+const CONTACTS: Vec<Letter> = correspondence()

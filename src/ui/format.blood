@@ -1,31 +1,28 @@
 namespace bonk
 
+const LABEL_LIMIT: u64 = 191
+
+@repr(C)
 struct Label {
     bytes: [u8;192] = [0;192]
     n: u32 = 0
 }
 
 fn add(mut v: Label, bytes: [u8]) {
-    for k in 0..bytes.len {
-        if bytes[k] == 0 || v.n >= 191 { break }
-        v.bytes[v.n] = bytes[k]
-        v.n += 1
-    }
+    let n = std.num.min(LABEL_LIMIT - v.n.to_u64(), bytes.len())
+    let end = std.bytes.find_byte(bytes, 0, n, 0)
+    v.n += std.slice.copy_bytes(mut v.bytes[v.n.to_u64()..], bytes[..end]).to_u32()
 }
 
 fn letter(mut v: Label, c: u8) {
-    if v.n >= 191 { return }
+    if v.n.to_u64() >= LABEL_LIMIT { return }
     v.bytes[v.n] = c
     v.n += 1
 }
 
 fn digits(mut v: Label, n: u64) {
-    let factor = 1u64
-    while n/factor >= 10 { factor *= 10 }
-    while factor > 0 {
-        letter(mut v, '0' + ((n/factor)%10).to_u8())
-        factor /= 10
-    }
+    let end = std.text.write_decimal(mut v.bytes[..LABEL_LIMIT], v.n.to_u64(), n)
+    v.n = std.num.min(end, LABEL_LIMIT).to_u32()
 }
 
 fn integer(n: u64) -> Label {
@@ -57,7 +54,7 @@ fn ratio(n: u64, d: u64) -> Label {
 }
 
 fn clock(seconds: f64) -> Label {
-    let s = hi(0.0, seconds).ceil().to_u64()
+    let s = std.f64.max(0.0, seconds).ceil().to_u64()
     let v = integer(s/60)
     letter(mut v, ':')
     if s%60 < 10 { letter(mut v, '0') }
@@ -66,7 +63,7 @@ fn clock(seconds: f64) -> Label {
 }
 
 fn duration(seconds: f64) -> Label {
-    let s = hi(0.0, seconds).to_u64()
+    let s = std.f64.max(0.0, seconds).to_u64()
     if s < 60 { return tag(b"", s, b"s") }
     if s < 3600 { return tag(b"", s/60, b" min") }
     let v = tag(b"", s/3600, b"h ")
@@ -128,7 +125,7 @@ fn amount(before: [u8], n: f64, after: [u8]) -> Label {
 
 fn reading(value: f64, target: f64) -> Label {
     let v = Label {}
-    quantity(mut v, lo(target, value).floor(), false)
+    quantity(mut v, std.f64.min(target, value).floor(), false)
     add(mut v, b" / ")
     quantity(mut v, target, false)
     v

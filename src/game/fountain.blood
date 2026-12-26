@@ -11,7 +11,7 @@ struct Flavor {
     seconds: f64
 }
 
-const MENU: [Flavor;RECIPES] = [
+const MENU: [Flavor; 20] = [
     Flavor {name:b"Founder fuel",taste:b"Bonks x3",formula:[0,0,0],tint:0xd98b5b,seconds:100.0,
         hint:b"Your hands have started a second shift."},
     Flavor {name:b"Cloud credits",taste:b"Gear costs 20% less",formula:[0,0,1],tint:0xd8a375,seconds:180.0,
@@ -54,8 +54,10 @@ const MENU: [Flavor;RECIPES] = [
         hint:b"The clouds have split open. It's raining friends."},
 ]
 
+@repr(C)
+@derive(Copy, RecordIO)
 struct Fountain {
-    found: [bool;RECIPES] = [false;RECIPES]
+    found: [bool; 20] = [false; 20]
     stock: f64 = 2.0
     drink: u64 = 0
     last: u64 = RECIPES
@@ -63,6 +65,7 @@ struct Fountain {
     served: u64 = 0
 }
 
+@repr(C)
 struct Shaker {
     taps: [u64;3] = [0;3]
     size: u64 = 0
@@ -80,18 +83,16 @@ fn valid_pop(f: Fountain) -> bool {
 
 fn menu_index(input: [u64]) -> u64 {
     let count: [u64;4] = [0;4]
-    for k in 0..input.len {
-        if input[k]>=4 { return RECIPES }
-        count[input[k]] += 1
+    for ingredient in input {
+        if ingredient >= count.len() { return RECIPES }
+        count[ingredient] += 1
     }
     for i in 0..RECIPES {
         let c = count
-        let hit = true
-        for j in 0..3 {
-            let at = MENU[i].formula[j]
-            if c[at]==0 { hit = false; break }
-            c[at] -= 1
-        }
+        let hit = for ingredient in MENU[i].formula {
+            if c[ingredient] == 0 { break false }
+            c[ingredient] -= 1
+        } else { true }
         if hit { return i }
     }
     RECIPES
@@ -140,15 +141,15 @@ fn dispense(mut a: Session, id: u64) {
     }
     if id==2 { a.circus.last = a.lab.rushes }
     if id==6 { a.lab.next_visit = 1.0 }
-    if id==10 { a.lab.rest = [0.0;TRIALS] }
+    if id==10 { a.lab.rest = [0.0; 3] }
     if id==13 {
-        a.lab.rush = hi(90.0,a.lab.rush)
+        a.lab.rush = std.f64.max(90.0,a.lab.rush)
         a.lab.rushes += 1
         a.lab.shift_rushes += 1
         track_task(mut a,.Rush,1)
     }
     if id==16 {
-        let v = (hi(a.p.rate,0.2*a.p.tap)*120.0).ceil()
+        let v = (std.f64.max(a.p.rate,0.2*a.p.tap)*120.0).ceil()
         earn(mut a.lab,v)
         pop(mut a,v,true)
     }
@@ -164,15 +165,15 @@ fn dispense(mut a: Session, id: u64) {
 
 fn pass_time(mut a: Session, elapsed: f64, away: bool) -> f64 {
     if elapsed<=0.0 { return 0.0 }
-    a.fountain.stock = lo(3.0,a.fountain.stock+elapsed/420.0)
-    let boosted = lo(a.fountain.timer,elapsed)
+    a.fountain.stock = std.f64.min(3.0,a.fountain.stock+elapsed/420.0)
+    let boosted = std.f64.min(a.fountain.timer,elapsed)
     let travel = if drinking(a,11) { boosted*11.0 } else { 0.0 }
     if travel>0.0 { check_bus(mut a,travel,true) }
     check_bus(mut a,elapsed,false)
     wait_pods(mut a.dish,elapsed+if drinking(a,3) { boosted*5.0 } else { 0.0 })
     let profit = 0.0
     let offline = a.lab.offline
-    a.experiments.printing = hi(0.0,a.experiments.printing-elapsed)
+    a.experiments.printing = std.f64.max(0.0,a.experiments.printing-elapsed)
     if boosted>0.0 {
         fade_agi(mut a,boosted,away)
         if away { profit += return_to_lab(mut a.lab,a.p,boosted) }
@@ -185,7 +186,7 @@ fn pass_time(mut a: Session, elapsed: f64, away: bool) -> f64 {
         fade_agi(mut a,normal,away)
         if away {
             let p = a.p
-            p.away_limit = hi(0.0,p.away_limit-boosted)
+            p.away_limit = std.f64.max(0.0,p.away_limit-boosted)
             profit += return_to_lab(mut a.lab,p,normal)
         } else { advance(mut a.lab,a.p,normal) }
     }
@@ -193,7 +194,7 @@ fn pass_time(mut a: Session, elapsed: f64, away: bool) -> f64 {
 }
 
 test "all sixty four ingredient orders map to exactly twenty recipes" {
-    let seen: [bool;RECIPES] = [false;RECIPES]
+    let seen: [bool; 20] = [false; 20]
     for one in 0..4 {
         for two in 0..4 {
             for three in 0..4 {

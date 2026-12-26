@@ -3,11 +3,13 @@ namespace bonk
 const STUNTS: u64 = 3
 const MATINEE: i32 = 240
 
+@repr(C)
+@derive(RecordIO)
 struct Carnival {
     appearances: u64 = 0
     last: u64 = 0
     mode: u64 = 0
-    beaten: [u64;STUNTS] = [0;STUNTS]
+    beaten: [u64; 3] = [0; 3]
     moves: u64 = 0
     star: u64 = 0
     left: f64 = 0.0
@@ -46,8 +48,8 @@ fn start_show(mut a: Session) {
 
 fn advance_show(mut a: Session, dt: f64) {
     if a.screen!=.Floor && a.screen!=.Inbox { return }
-    a.circus.left = hi(0.0,a.circus.left-dt)
-    a.circus.encore = hi(0.0,a.circus.encore-dt)
+    a.circus.left = std.f64.max(0.0,a.circus.left-dt)
+    a.circus.encore = std.f64.max(0.0,a.circus.encore-dt)
 }
 
 fn show_tap(mut a: Session, id: u64) {
@@ -69,7 +71,7 @@ fn show_tap(mut a: Session, id: u64) {
     a.circus.moves += 1
     if a.circus.moves<show_length(mode) {
         if mode==1 { a.circus.star = (a.circus.star+1+random(mut a.lab.rng,10).to_u64())%11 }
-        a.circus.left = hi(4.0,a.circus.left)
+        a.circus.left = std.f64.max(4.0,a.circus.left)
         return
     }
     a.circus.left = 0.0
@@ -77,18 +79,18 @@ fn show_tap(mut a: Session, id: u64) {
     a.circus.beaten[mode] += 1
     a.circus.tickets += 1
     pod_bonus(mut a.dish,1.0)
-    let pay = hi(a.p.tap*8.0,a.p.rate*10.0)
+    let pay = std.f64.max(a.p.tap*8.0,a.p.rate*10.0)
     if mode==0 {
-        speak(mut a,if a.circus.beaten[0]%2==1 { b"Every time you split one, both halves launch a new product." } else { b"We had to turn autoscaling off." })
+        speak(mut a,if a.circus.beaten[0]%2==1 { "Every time you split one, both halves launch a new product." } else { "We had to turn autoscaling off." })
     } else if mode==1 {
         speak(mut a,b"The flasks have been signed. The label says 'keep refrigerated'.")
         a.lab.rush += 3.0
     } else {
         speak(mut a,b"You're hired, Keith. I see you've put yourself down as your own next of kin again.")
-        for i in 0..TRIALS { a.lab.rest[i] = hi(0.0,a.lab.rest[i]-40.0) }
+        for rest in mut a.lab.rest { rest = std.f64.max(0.0, rest - 40.0) }
     }
     earn(mut a.lab,pay)
-    let extra = if mode==1 { b"   Rush +3s" } else if mode==2 { b"   Rest -40s" } else { b"   +1 pod!" }
+    let extra: [u8] = if mode==1 { b"   Rush +3s" } else if mode==2 { b"   Rest -40s" } else { b"   +1 pod!" }
     let prize = amount(b"+",pay,extra)
     if mode!=0 { alert(mut a,prize.bytes) }
     spray(mut a,192,163,GOLD,27,1)

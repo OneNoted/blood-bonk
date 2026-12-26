@@ -1,10 +1,16 @@
 namespace bonk
 
-copy enum Screen {
+const NO_ITEM: u64 = STATIONS + STUDIES
+
+@repr(u32)
+@derive(Copy, Eq)
+enum Screen {
     Floor, Equipment, Inbox, Record, Archive, Medals, Closet, Projects, Settings, Instructions, League,
     Playing, Result, Away, Publish, Grants, Confirm, Filed, Restart, Import, Finale, Profile, Avatar, Switch, Conflict, Pals, Guide, Trip, Map, Soda, Menu, Choir, Samples
 }
 
+@repr(C)
+@derive(Copy, RecordIO)
 struct Preferences {
     motion: bool = true
     sound: bool = true
@@ -13,6 +19,8 @@ struct Preferences {
     strong: bool = false
 }
 
+@repr(C)
+@derive(Copy)
 struct Pop {
     x: i32 = 0
     born: f64 = -3.0
@@ -20,6 +28,8 @@ struct Pop {
     special: bool = false
 }
 
+@repr(C)
+@derive(Copy)
 struct Particle {
     x: f64 = 0.0
     y: f64 = 0.0
@@ -30,6 +40,7 @@ struct Particle {
     kind: i32 = 0
 }
 
+@repr(C)
 struct Live {
     board: Board = Board {}
     connected: bool = false
@@ -48,6 +59,8 @@ struct Live {
     milestone: u32 = 0
 }
 
+@repr(C)
+@derive(Copy)
 struct Spot {
     id: i32 = 0
     x: i32 = 0
@@ -57,6 +70,7 @@ struct Spot {
     name: [u8;64] = [0;64]
 }
 
+@repr(C)
 struct Session {
     lab: Lab = Lab {}
     p: Power = Power {}
@@ -108,10 +122,10 @@ struct Session {
     hit_age: f64 = 20.0
     buy_age: f64 = 20.0
     missing_until: f64 = 0.0
-    missing_id: u64 = STUDIES+STATIONS
+    missing_id: u64 = NO_ITEM
     repeated: bool = false
     scene_age: f64 = 20.0
-    buy_id: u64 = STATIONS+STUDIES
+    buy_id: u64 = NO_ITEM
     line: Label = Label {}
     pops: [Pop;12] = [Pop {};12]
     pop_cursor: u64 = 0
@@ -216,7 +230,7 @@ fn zone(mut a: Session, id: i32, x: i32, y: i32, w: i32, h: i32, label: [u8]) ->
     if a.used >= 64 { return false }
     let slot = Spot { id,x,y,w,h }
     let key = a.checksum * 31u32 + id.to_u32() + x.to_u32()*97u32 + y.to_u32()*211u32 + w.to_u32()*13u32 + h.to_u32()*47u32
-    for i in 0..label.len {
+    for i in 0..label.len() {
         if i >= 63 || label[i] == 0 { break }
         slot.name[i] = label[i]
         key = key * 31u32 + label[i].to_u32()
@@ -229,7 +243,7 @@ fn zone(mut a: Session, id: i32, x: i32, y: i32, w: i32, h: i32, label: [u8]) ->
 
 fn change(mut a: Session, panel: Screen) {
     if panel==.Floor { a.depth = 0 }
-    else if a.depth<a.trail.len && linked_screen(a.screen,panel) {
+    else if a.depth<a.trail.len() && linked_screen(a.screen,panel) {
         a.trail[a.depth] = ReturnPoint {parent:a.screen,child:panel,sheet:a.sheet,page:a.page2,filter:a.sub}
         a.depth += 1
     }
@@ -259,20 +273,20 @@ fn alert(mut a: Session, message: [u8]) {
 fn row_count(a: Session) -> u64 { if a.portrait { 4 } else { 5 } }
 
 fn pages(a: Session) -> u64 {
-    if a.tab == 0 { (STATIONS+row_count(a)-1)/row_count(a) } else if a.tab == 1 { maximum(1,(a.todo.n+row_count(a)-1)/row_count(a)) } else { 1 }
+    if a.tab == 0 { (STATIONS+row_count(a)-1)/row_count(a) } else if a.tab == 1 { std.num.max(1,(a.todo.n+row_count(a)-1)/row_count(a)) } else { 1 }
 }
 
 fn refresh(mut a: Session) {
-    a.p = output(a.lab,DATA)
+    a.p = output(a.lab)
     pal_power(mut a.p,a.dish)
     postcard_power(mut a.p,a.trip)
     legacy_bonus(mut a.p,a.legacy)
     sample_power(mut a.p,a.experiments)
-    a.regular = a.p
+    a.regular = a.p.clone()
     bottle_bonus(mut a.p,a.fountain,a.lab)
-    a.todo = pending(a.lab,DATA)
-    a.lab.peak = hi(a.lab.peak, a.p.rate)
-    a.page = minimum(a.page,pages(a)-1)
+    a.todo = pending(a.lab)
+    a.lab.peak = std.f64.max(a.lab.peak, a.p.rate)
+    a.page = std.num.min(a.page,pages(a)-1)
     a.unread = unread_count(a.box)
     a.save = true
 }

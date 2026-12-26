@@ -32,11 +32,11 @@ fn glyph_start(style: i32, c: u8) -> i32 {
 
 fn extent(r: Canvas, s: [u8], style: i32) -> i32 {
     let size = 0i32
-    for i in 0..s.len {
+    for i in 0..s.len() {
         let c = s[i]
         if c == 0 { break }
         if c < 32 || c > 126 { continue }
-        size += r.font[glyph_start(style,c)].to_i32()
+        size += r.font[glyph_start(style,c).to_u64()].to_i32()
     }
     (size+7)/8
 }
@@ -54,33 +54,33 @@ fn blend(dst: u32, src: u32, a: u32) -> u32 {
     0xff000000u32 | rb | g
 }
 
-fn write(r: Canvas, x: i32, y: i32, s: [u8], shade: u32, style: i32) {
+fn write(mut r: Canvas, x: i32, y: i32, s: [u8], shade: u32, style: i32) {
     let start = x*8
     let top = y*2 - 5
     let stride = r.w * 2
-    let bottom = smaller(SIZES[style]+10, r.h*2-top)
-    let upper = larger(0, -top)
-    paint(r, shade)
+    let bottom = std.num.min(SIZES[style.to_u64()]+10, r.h*2-top)
+    let upper = std.num.max(0, -top)
+    paint(mut r, shade)
     let color = r.p[0]
-    for i in 0..s.len {
+    for i in 0..s.len() {
         let code = s[i]
         if code == 0 { break }
         if code < 32 || code > 126 { continue }
         let src = glyph_start(style, code)
-        let advance = r.font[src].to_i32()
+        let advance = r.font[src.to_u64()].to_i32()
         let left = (start+2)/4 - 3
         start += advance
         if code == 32 { continue }
-        let x1 = smaller(stride-left, smaller(64, advance/4+7))
-        let x0 = larger(0,-left)
+        let x1 = std.num.min(stride-left, std.num.min(64, advance/4+7))
+        let x0 = std.num.max(0,-left)
         let row = upper
         while row < bottom {
             let from = src + 4 + row*64
             let dst = r.base + (top+row)*stride + left
             let j = x0
             while j < x1 {
-                let alpha = r.font[from + j].to_u32()
-                if alpha != 0 { r.p[dst+j] = blend(r.p[dst+j], color, alpha) }
+                let alpha = r.font[(from + j).to_u64()].to_u32()
+                if alpha != 0 { r.p[(dst+j).to_u64()] = blend(r.p[(dst+j).to_u64()], color, alpha) }
                 j += 1
             }
             row += 1
@@ -88,48 +88,48 @@ fn write(r: Canvas, x: i32, y: i32, s: [u8], shade: u32, style: i32) {
     }
 }
 
-fn text(r: Canvas, x: i32, y: i32, s: [u8], c: u32, style: i32) {
-    write(r,x,y,s,c,font_id(r,style))
+fn text(mut r: Canvas, x: i32, y: i32, s: [u8], c: u32, style: i32) {
+    write(mut r,x,y,s,c,font_id(r,style))
 }
 
-fn middle(r: Canvas, x: i32, y: i32, s: [u8], c: u32, style: i32) {
+fn middle(mut r: Canvas, x: i32, y: i32, s: [u8], c: u32, style: i32) {
     let id = font_id(r,style)
-    write(r,x-extent(r,s,id)/2,y,s,c,id)
+    write(mut r,x-extent(r,s,id)/2,y,s,c,id)
 }
 
-fn right(r: Canvas, x: i32, y: i32, s: [u8], c: u32, style: i32) {
+fn right(mut r: Canvas, x: i32, y: i32, s: [u8], c: u32, style: i32) {
     let id = font_id(r,style)
-    write(r,x-extent(r,s,id),y,s,c,id)
+    write(mut r,x-extent(r,s,id),y,s,c,id)
 }
 
-fn fit(r: Canvas, x: i32, y: i32, limit: i32, s: [u8], c: u32, style: i32, centre: bool) {
+fn fit(mut r: Canvas, x: i32, y: i32, limit: i32, s: [u8], c: u32, style: i32, centre: bool) {
     let id = font_id(r,style)
-    let h = SIZES[id]
+    let h = SIZES[id.to_u64()]
     while id > 0 && extent(r,s,id) > limit { id -= 1 }
     let start = if centre { x-extent(r,s,id)/2 } else { x }
-    write(r,start,y+(h - SIZES[id])/5,s,c,id)
+    write(mut r,start,y+(h - SIZES[id.to_u64()])/5,s,c,id)
 }
 
-fn paragraph(r: Canvas, x: i32, y: i32, limit: i32, s: [u8], c: u32, style: i32) -> i32 {
+fn paragraph(mut r: Canvas, x: i32, y: i32, limit: i32, s: [u8], c: u32, style: i32) -> i32 {
     let id = font_id(r,style)
-    let gap = (SIZES[id]*13+19)/20
+    let gap = (SIZES[id.to_u64()]*13+19)/20
     let start = 0u64
     let last = 0u64
     let row = y
     let used = 0i32
     let k = 0u64
-    while k < s.len && s[k] != 0 {
+    while k < s.len() && s[k] != 0 {
         let code = s[k]
         if code == 32 { last = k }
-        if code >= 32 && code <= 126 { used += r.font[glyph_start(id,code)].to_i32() }
+        if code >= 32 && code <= 126 { used += r.font[glyph_start(id,code).to_u64()].to_i32() }
         if used > limit*8 && last > start {
-            write(r,x,row,s[start..last],c,id)
+            write(mut r,x,row,s[start..last],c,id)
             row += gap
             start = last+1
             k = start
             used = 0
         } else { k += 1 }
     }
-    if k > start { write(r,x,row,s[start..k],c,id); row += gap }
+    if k > start { write(mut r,x,row,s[start..k],c,id); row += gap }
     row
 }

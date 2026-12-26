@@ -1,5 +1,7 @@
 namespace bonk
 
+@repr(C)
+@derive(Copy, RecordIO)
 struct Thread {
     phase: u32 = 0
     choice: u32 = 0
@@ -9,8 +11,10 @@ struct Thread {
     reward: f64 = 0.0
 }
 
+@repr(C)
+@derive(RecordIO)
 struct Mailbox {
-    letters: [Thread;THREADS] = [Thread {};THREADS]
+    letters: [Thread; 28] = [Thread {}; 28]
     now: f64 = 0.0
     tracked: u64 = THREADS
     posted: u64 = 0
@@ -18,7 +22,7 @@ struct Mailbox {
 }
 
 struct Tray {
-    ids: [u64;THREADS] = [0;THREADS]
+    ids: [u64; 28] = [0; 28]
     size: u64 = 0
 }
 
@@ -148,7 +152,7 @@ fn track_task(mut a: Session, kind: Request, n: u64) {
         if v.phase!=POSTED && v.phase!=ASSIGNED { continue }
         let job = mail_task(k,v.choice)
         if kind != job.kind { continue }
-        let done = minimum(v.progress+n,job.n)
+        let done = std.num.min(v.progress+n,job.n)
         a.box.letters[k].progress = done
         a.save = true
         if done>=job.n && v.phase==ASSIGNED {
@@ -181,7 +185,7 @@ fn send_reply(mut a: Session, i: u64, choice: u32) {
 
 fn gratuity(p: Power, i: u64) -> f64 {
     let length = if i==10 { 8.0 } else if i<REVIEWS { 32.0 } else { 20.0 }
-    hi(p.rate,p.tap)*length
+    std.f64.max(p.rate,p.tap)*length
 }
 
 fn collect_mail(mut a: Session, i: u64) {

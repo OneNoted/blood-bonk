@@ -1,0 +1,183 @@
+namespace client
+
+@export("font_bytes")
+fn font_bytes() -> i32 { bonk.CELL * 95 * bonk.SIZES.len().to_i32() }
+
+@export("font_row")
+fn font_row(mut font: [u8], style: i32, widths: [f64], rgba: [u8]) {
+    assert font.len()==(bonk.CELL * 95).to_u64()*bonk.SIZES.len() && style>=0 && style.to_u64()<bonk.SIZES.len()
+    assert widths.len()==95 && rgba.len()==95*64*64*4
+    for i in 0..95 {
+        let start = bonk.glyph_start(style,(i+32).to_u8()).to_u64()
+        font[start] = bonk.rounded(widths[i]*4.0).to_u8()
+        for y in 0..64 {
+            let at = start+4+y*64
+            let row = (y*95+i)*64*4+3
+            for x in 0..64 { font[at+x] = rgba[row+x*4] }
+        }
+    }
+}
+
+@export("font_count")
+fn font_count() -> i32 { bonk.SIZES.len().to_i32() }
+
+@export("font_size")
+fn font_size(id: i32) -> i32 { bonk.SIZES[id.to_u64()] }
+
+@export("font_weight")
+fn font_weight(id: i32) -> i32 { bonk.WEIGHTS[id.to_u64()] }
+
+@export("pixel_count")
+fn pixel_count() -> i32 { bonk.CANVAS_WORDS }
+
+@export("state_bytes")
+fn state_bytes() -> i32 { std.mem.size_of<bonk.Session>().to_i32() }
+
+@export("save_bytes")
+fn save_bytes() -> i32 { bonk.SAVE_BYTES }
+
+@export("news_size")
+fn news_size() -> i32 { bonk.NEWS_SIZE }
+
+@export("start")
+fn start(mut a: bonk.Session, mut p: [u32], font: [u8], seed: u32, reduced: bool) {
+    game.start(mut a, mut p, font, seed, reduced)
+}
+
+@export("hash")
+fn hash(b: [u8]) -> u32 { bonk.checksum(b) }
+
+@export("save_result")
+fn save_result(mut a: bonk.Session, ok: bool) {
+    game.save_result(mut a, ok)
+}
+
+@export("news")
+fn news(mut a: bonk.Session, report: bonk.News) -> bool {
+    if report.version!=bonk.WIRE || report.board.target==0 { return false }
+    a.sync.delay = 1000.0
+    bonk.update_standings(mut a,report)
+    report.hello
+}
+
+@export("transmit")
+fn transmit(mut a: bonk.Session) -> i32 { bonk.send_tick(mut a) }
+
+@export("flush")
+fn flush(mut a: bonk.Session) -> i32 {
+    if !a.live.connected || a.live.pending==0 { return -1 }
+    a.live.heartbeat = a.age
+    bonk.send_tick(mut a)
+}
+
+@export("width")
+fn width(mobile: bool) -> i32 {
+    game.width(mobile)
+}
+
+@export("height")
+fn height(mobile: bool) -> i32 {
+    game.height(mobile)
+}
+
+@export("render")
+fn render(mut a: bonk.Session, mut p: [u32], font: [u8], mobile: bool) -> u32 {
+    game.render(mut a, mut p, font, mobile)
+}
+
+@export("pointer")
+fn pointer(mut a: bonk.Session, x: i32, y: i32, phase: i32, touch: bool) -> i32 {
+    game.pointer(mut a, x, y, phase, touch)
+}
+
+@export("key")
+fn key(mut a: bonk.Session, code: i32, down: bool) {
+    game.key(mut a, code, down)
+}
+
+@export("wheel")
+fn wheel(mut a: bonk.Session, amount: i32) {
+    if a.age < a.locked || amount==0 { return }
+    a.locked = a.age + 0.22
+    bonk.change_page(mut a,amount>0)
+}
+
+@export("focus")
+fn focus(mut a: bonk.Session, id: i32) { a.focus = id }
+
+@export("activate")
+fn activate(mut a: bonk.Session, id: i32) {
+    game.activate(mut a, id)
+}
+
+@export("controls")
+fn controls(a: bonk.Session, mut dest: [bonk.Spot]) -> u32 {
+    game.controls(a, mut dest)
+}
+
+@export("request")
+fn request(mut a: bonk.Session) -> u32 {
+    let id = a.request
+    if id==5 { a.sync.locked = false }
+    a.request = 0
+    id
+}
+
+@export("audio_rate")
+fn audio_rate() -> i32 { bonk.SAMPLE_RATE }
+
+@export("audio")
+fn audio(mut a: bonk.Session, mut samples: [f32]) -> bool {
+    game.audio(mut a, mut samples)
+}
+
+@export("describe")
+fn describe(a: bonk.Session, mut buffer: [u8]) -> u32 {
+    let label = bonk.amount(b"",a.lab.drops.floor(),b" drops, ")
+    bonk.quantity(mut label,(a.p.rate+bonk.extra(a.experiments,a.p))*bonk.active(a.lab,a.p),true)
+    bonk.add(mut label,b" per second. ")
+    if a.lab.order<bonk.ORDERS {
+        bonk.add(mut label,bonk.JOBS[a.lab.order].task)
+        if bonk.order_ready(a.lab) { bonk.add(mut label,b". Ready to claim.") }
+    }
+    for i in 0..label.n { buffer[i] = label.bytes[i] }
+    label.n
+}
+
+@export("name_slot")
+fn name_slot() -> i32 { bonk.NAME_SLOT }
+
+@export("card_size")
+fn card_size() -> i32 { bonk.CARD_SIZE }
+
+@export("draft")
+fn draft(a: bonk.Session, mut card: bonk.Identity) { card = a.cloud.draft }
+
+@export("name_value")
+fn name_value(a: bonk.Session, mut b: [u8]) -> u32 {
+    let v = a.cloud.draft.name
+    let count = 0u32
+    for i in 0..v.len() {
+        if i>=b.len() || v[i]==0 { break }
+        b[i] = v[i]
+        count += 1
+    }
+    count
+}
+
+@export("set_name")
+fn set_name(mut a: bonk.Session, b: [u8]) {
+    if a.cloud.busy { return }
+    a.cloud.draft.name = [0;16]
+    for i in 0..b.len() {
+        if i>=16 { a.cloud.draft.name[0] = 1; break }
+        a.cloud.draft.name[i] = b[i]
+    }
+    a.cloud.feedback = 0.0
+}
+
+@export("copied")
+fn copied(mut a: bonk.Session) {
+    a.copied_until = a.age + 2.5
+    bonk.sound(mut a,7)
+}

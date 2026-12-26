@@ -1,7 +1,7 @@
 namespace bonk
 
 const STATIONS: u64 = 30
-const AISLE: [u64;STATIONS] = [0,1,15,2,16,3,17,4,18,5,19,6,20,7,21,8,22,9,23,10,24,11,25,12,26,13,27,14,28,29]
+const AISLE: [u64; 30] = [0,1,15,2,16,3,17,4,18,5,19,6,20,7,21,8,22,9,23,10,24,11,25,12,26,13,27,14,28,29]
 const HATS: u64 = 10
 const PERKS: u64 = 6
 const TRIALS: u64 = 3
@@ -22,7 +22,7 @@ struct Station {
     later: [u8]
 }
 
-fn stations() -> Vec<Station> {
+fn stations() -> [Station; 30] {
     [
         Station {
             name: b"Pipette", price: 12.0, rate: 0.3
@@ -239,7 +239,7 @@ fn stations() -> Vec<Station> {
 
 struct Study {
     name: [u8]
-    effect: [u8]
+    effect: str
     text: [u8]
     cost: f64
     icon: u64
@@ -247,42 +247,42 @@ struct Study {
     goal: u64 = 0
 }
 
-fn general(name: [u8], cost: f64, icon: u64, effect: [u8], text: [u8]) -> Study {
-    Study { name, cost, icon:icon+STATIONS-15, effect, text }
+fn general(name: [u8], cost: f64, icon: u64, move effect: str, text: [u8]) -> Study {
+    Study { name, cost, icon:icon+STATIONS-15, effect: move effect, text }
 }
 
-fn research(gear: Vec<Station>) -> Vec<Study> {
+fn research() -> Vec<Study> {
     let list: Vec<Study> = [
-        general(b"Vibe coding", 45.0, 15, b"Bonks x2", b"I typed 'make it wetter' and hit Tab. The walls are sweating."),
-        general(b"Ship on Friday", 265.0, 16, b"Bonks x3", b"Nobody can roll this back. The rollback button is in the next release."),
-        general(b"YC batch", 3500.0, 17, b"All output +25%", b"Make something people want. All eight billion people currently have blood."),
-        general(b"Token stream", 18000.0, 18, b"Bonks +1% of DPS", b"We bill by the token. This explains the new thirty-page consent form for a sneeze."),
-        general(b"Demo gods", 80000.0, 19, b"10% super bonks", b"It worked on stage. Turn off the machine and sell the company."),
-        general(b"Yerba mate", 400000.0, 21, b"Rush lasts +5s", b"The can says two servings. The second serving is the meeting I just booked with myself."),
-        general(b"Founder mode", 2.5e6, 21, b"All output x2", b"The CEO is back in the codebase. Everyone else is in a call about it."),
-        general(b"Cloud credits", 1.25e7, 22, b"Gear costs -15%", b"Free for twelve months. We have eleven months to change our name again."),
-        general(b"Long context", 7.5e7, 15, b"Bonks +2% of DPS", b"We put the entire medical library in the prompt. It remembered the ISBN."),
-        general(b"Waitlist bot", 3e8, 23, b"Gold visits +50%", b"A hundred thousand signups. Three email addresses. All of them Keith."),
-        general(b"AI wrapper", 1.5e9, 17, b"All output x2", b"I put a white coat on the chatbot. We have a moat now."),
-        general(b"Async first", 1e10, 24, b"Away time x2", b"The night shift can be a recording. The day shift can watch it at double speed."),
-        general(b"e/acc", 8e10, 20, b"Rush x3 -> x5", b"We took the brakes off the bloodmobile. The insurance form has no box for ideology."),
-        general(b"RLHF", 5e11, 18, b"Bonks +2% of DPS", b"I gave Globert a thumbs up. He grew a thumb. This will complicate the study."),
-        general(b"Pitch deck", 3.5e12, 22, b"All output x2", b"We moved the decimal point into the appendix. The entire room stood up."),
-        general(b"Exit liquidity", 5e13, 23, b"Gold rewards x3", b"The exit was a revolving door. Keith sold his shares on the second lap."),
-        general(b"Scaling laws", 6e14, 19, b"Super bonks x10", b"Each new zero added to the compute budget reduces the error rate of the previous zero."),
-        general(b"Synthetic data", 1.6e16, 21, b"All output x3", b"We trained it on its own outputs. It says all blood is made of smaller screenshots."),
-        general(b"Self-improvement", 6.2e17, 15, b"Bonks +3% of DPS", b"The agent improved its own system prompt. It now works three days a week in Lisbon."),
-        general(b"AGI (beta)", 7e19, 16, b"All output x4", b"It cured aging during the demo. Unfortunately we were on the staging database.")
+        general(b"Vibe coding", 45.0, 15, "Bonks x2", b"I typed 'make it wetter' and hit Tab. The walls are sweating."),
+        general(b"Ship on Friday", 265.0, 16, "Bonks x3", b"Nobody can roll this back. The rollback button is in the next release."),
+        general(b"YC batch", 3500.0, 17, "All output +25%", b"Make something people want. All eight billion people currently have blood."),
+        general(b"Token stream", 18000.0, 18, "Bonks +1% of DPS", b"We bill by the token. This explains the new thirty-page consent form for a sneeze."),
+        general(b"Demo gods", 80000.0, 19, "10% super bonks", b"It worked on stage. Turn off the machine and sell the company."),
+        general(b"Yerba mate", 400000.0, 21, "Rush lasts +5s", b"The can says two servings. The second serving is the meeting I just booked with myself."),
+        general(b"Founder mode", 2.5e6, 21, "All output x2", b"The CEO is back in the codebase. Everyone else is in a call about it."),
+        general(b"Cloud credits", 1.25e7, 22, "Gear costs -15%", b"Free for twelve months. We have eleven months to change our name again."),
+        general(b"Long context", 7.5e7, 15, "Bonks +2% of DPS", b"We put the entire medical library in the prompt. It remembered the ISBN."),
+        general(b"Waitlist bot", 3e8, 23, "Gold visits +50%", b"A hundred thousand signups. Three email addresses. All of them Keith."),
+        general(b"AI wrapper", 1.5e9, 17, "All output x2", b"I put a white coat on the chatbot. We have a moat now."),
+        general(b"Async first", 1e10, 24, "Away time x2", b"The night shift can be a recording. The day shift can watch it at double speed."),
+        general(b"e/acc", 8e10, 20, "Rush x3 -> x5", b"We took the brakes off the bloodmobile. The insurance form has no box for ideology."),
+        general(b"RLHF", 5e11, 18, "Bonks +2% of DPS", b"I gave Globert a thumbs up. He grew a thumb. This will complicate the study."),
+        general(b"Pitch deck", 3.5e12, 22, "All output x2", b"We moved the decimal point into the appendix. The entire room stood up."),
+        general(b"Exit liquidity", 5e13, 23, "Gold rewards x3", b"The exit was a revolving door. Keith sold his shares on the second lap."),
+        general(b"Scaling laws", 6e14, 19, "Super bonks x10", b"Each new zero added to the compute budget reduces the error rate of the previous zero."),
+        general(b"Synthetic data", 1.6e16, 21, "All output x3", b"We trained it on its own outputs. It says all blood is made of smaller screenshots."),
+        general(b"Self-improvement", 6.2e17, 15, "Bonks +3% of DPS", b"The agent improved its own system prompt. It now works three days a week in Lisbon."),
+        general(b"AGI (beta)", 7e19, 16, "All output x4", b"It cured aging during the demo. Unfortunately we were on the staging database.")
     ]
     for tier in 0..2 {
-        for i in 0..gear.len() {
-            let item = gear[i]
+        for i in 0..GEAR_TABLE.len() {
+            let item = GEAR_TABLE[i]
             let high = tier == 1
-            let name = if high { item.second.clone() } else { item.first.clone() }
-            let factor = if high { 5 } else { 3 }
+            let name = if high { item.second } else { item.first }
+            let factor: u64 = if high { 5 } else { 3 }
             let cost = item.price * (if high { 125.0 } else { 12.0 })
             let goal: u64 = if high { 25 } else { 5 }
-            list.push(Study { name, cost, effect: std.text.to_bytes("${std.bytes.to_str_view(item.name) ?? ""} x$factor"), text: if high { item.later.clone() } else { item.text.clone() }, icon: i, station: i.to_i32(), goal })
+            list.push(Study { name, cost, effect: "${std.bytes.to_str(item.name) ?? ""} x$factor", text: if high { item.later } else { item.text }, icon: i, station: i.to_i32(), goal })
         }
     }
     list

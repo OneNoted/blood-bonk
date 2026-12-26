@@ -1,0 +1,11 @@
+Package {
+    name: "tools"
+    src: "."
+    entry: "tools.scenario"
+    caps: []
+    deps: [Dep { name: "bonk", caps: [] }]
+    ffi: Ffi { symbols: [
+        "capacity", "columns", "migrated", "play", "poster",
+        "scenario", "simulate",
+    ] }
+}

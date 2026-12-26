@@ -1,14 +1,15 @@
 namespace bonk
 
+@repr(C)
 struct Art {
     paint: u64 = RECIPES
     fizzy: [Tile;5] = [Tile {};5]
     faces: [Tile;5] = [Tile {};5]
-    hats: [Tile;HATS] = [Tile {};HATS]
-    icons: [Tile;SYMBOLS] = [Tile {};SYMBOLS]
-    gear: [Tile;STATIONS+10] = [Tile {};STATIONS+10]
-    pals: [Tile;CREATURES] = [Tile {};CREATURES]
-    souvenirs: [Tile;SOUVENIRS] = [Tile {};SOUVENIRS]
+    hats: [Tile; 10] = [Tile {}; 10]
+    icons: [Tile; 23] = [Tile {}; 23]
+    gear: [Tile; 40] = [Tile {}; 40]
+    pals: [Tile; 32] = [Tile {}; 32]
+    souvenirs: [Tile; 48] = [Tile {}; 48]
     road: Tile = Tile {}
     room: Tile = Tile {}
     doctor: Tile = Tile {}
@@ -17,39 +18,41 @@ struct Art {
     stage: Tile = Tile {}
 }
 
-fn artwork(r: Canvas) -> Art {
+fn artwork(mut r: Canvas) -> Art {
     let v = Art {}
     r.p[1] = 1450002
-    v.room = workroom(r)
-    v.road = texture(r,350,112)
-    for i in 0..SOUVENIRS { v.souvenirs[i] = souvenir_tile(r,i) }
-    for i in 0..SYMBOLS { v.icons[i] = symbol(r, i) }
+    v.room = workroom(mut r)
+    v.road = texture(mut r,350,112)
+    for i in 0..SOUVENIRS { v.souvenirs[i] = souvenir_tile(mut r,i) }
+    for i in 0..SYMBOLS { v.icons[i] = symbol(mut r, i) }
     for i in 0..5 {
-        v.faces[i] = specimen(r,i.to_i32())
-        v.fizzy[i] = texture(r,v.faces[i].w,v.faces[i].h)
+        v.faces[i] = specimen(mut r,i.to_i32())
+        v.fizzy[i] = texture(mut r,v.faces[i].w,v.faces[i].h)
     }
-    for i in 0..HATS { v.hats[i] = accessory(r, i) }
+    for i in 0..HATS { v.hats[i] = accessory(mut r, i) }
     for i in 0..STATIONS {
-        v.gear[i] = if i<15 { instrument(r,i) } else { supply(r,i) }
+        v.gear[i] = if i<15 { instrument(mut r,i) } else { supply(mut r,i) }
     }
-    for i in 0..10 { v.gear[STATIONS+i] = instrument(r,15+i) }
+    for i in 0..10 { v.gear[STATIONS+i] = instrument(mut r,15+i) }
     for i in 0..CREATURES {
-        v.pals[i] = texture(r,32,32)
-        make_pal(target(r,v.pals[i]),i+1)
+        v.pals[i] = texture(mut r,32,32)
+        let sprite = target(mut r,v.pals[i])
+        make_pal(mut sprite,i+1)
     }
-    v.dax = dax_card(r)
-    v.head = duplicate(r)
-    v.stage = texture(r,360,188)
-    v.doctor = texture(r, 24, 26)
-    portrait(target(r, v.doctor), 0, 0)
+    v.dax = dax_card(mut r)
+    v.head = duplicate(mut r)
+    v.stage = texture(mut r,360,188)
+    v.doctor = texture(mut r, 24, 26)
+    let sprite = target(mut r, v.doctor)
+    portrait(mut sprite, 0, 0)
     v
 }
 
-fn icon(r: Canvas, v: Art, i: u64, x: i32, y: i32) {
-    put(r, v.icons[i], x, y, 16, 16)
+fn icon(mut r: Canvas, v: Art, i: u64, x: i32, y: i32) {
+    put(mut r, v.icons[i], x, y, 16, 16)
 }
 
-fn mix_tint(r: Canvas, mut art: Art, id: u64) {
+fn mix_tint(mut r: Canvas, mut art: Art, id: u64) {
     if id==art.paint { return }
     art.paint = id
     let tint = MENU[id].tint
@@ -58,7 +61,7 @@ fn mix_tint(r: Canvas, mut art: Art, id: u64) {
         let dest = art.fizzy[i]
         for j in 0..(source.w*source.h).to_u64() {
             let at = j.to_i32()
-            let pixel = r.p[source.base+at]
+            let pixel = r.p[(source.base+at).to_u64()]
             let red = pixel&255u32
             let green = (pixel>>8u32)&255u32
             let blue = (pixel>>16u32)&255u32
@@ -71,7 +74,7 @@ fn mix_tint(r: Canvas, mut art: Art, id: u64) {
                 let b1 = (t*(tint&255u32))/255u32+glow
                 value = 0xff000000u32|r1|(g1<<8u32)|(b1<<16u32)
             }
-            r.p[dest.base+at] = value
+            r.p[(dest.base+at).to_u64()] = value
         }
     }
 }

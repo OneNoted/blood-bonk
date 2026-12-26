@@ -3,15 +3,15 @@ namespace bonk
 const TRACKS: u64 = 8
 const BEATS: u64 = 16
 const SINGERS: u64 = 11
-const ROSTER: [u32;SINGERS] = [POPPY,MINT,LILAC,GOLD,ICE,0x96ed57,0xff9742,0xee90e0,0x3ae3dc,0xff7c6a,0xffda73]
+const ROSTER: [u32; 11] = [POPPY,MINT,LILAC,GOLD,ICE,0x96ed57,0xff9742,0xee90e0,0x3ae3dc,0xff7c6a,0xffda73]
 
 struct Anthem {
     title: [u8]
-    notes: [u64;BEATS]
+    notes: [u64; 16]
     bpm: u64
 }
 
-const MIXTAPE: [Anthem;TRACKS] = [
+const MIXTAPE: [Anthem; 8] = [
     Anthem {title:b"Bald in A Minor", bpm:110, notes:[4,0,5,4,0,3,2,0, 4,0,9,8,7,5,4,0]},
     Anthem {title:b"Dial-up Dax", bpm:140, notes:[1,6,9,0,11,0,2,2, 8,0,11,8,5,0,2,0]},
     Anthem {title:b"Eleven Angry Menisci", bpm:95, notes:[1,2,3,4,5,0,6,7, 8,9,10,11,8,0,5,0]},
@@ -22,9 +22,11 @@ const MIXTAPE: [Anthem;TRACKS] = [
     Anthem {title:b"One More Rewrite", bpm:150, notes:[1,0,1,3,5,3,7,8, 1,0,1,3,5,3,11,9]},
 ]
 
+@repr(C)
+@derive(RecordIO)
 struct Tape {
     track: u64 = 0
-    notes: [u64;BEATS] = [0;BEATS]
+    notes: [u64; 16] = [0; 16]
     drums: bool = true
     enabled: bool = false
     tempo: u64 = 110
@@ -32,6 +34,7 @@ struct Tape {
     recorded: bool = false
 }
 
+@repr(C)
 struct Deck {
     playing: bool = false
     cursor: u64 = 0
@@ -47,7 +50,8 @@ fn valid_tape(s: Tape) -> bool {
 }
 
 fn current_track(s: Tape) -> [u8] {
-    if s.track==TRACKS { b"Your mix" } else { MIXTAPE[s.track].title }
+    if s.track == TRACKS { return b"Your mix" }
+    MIXTAPE[s.track].title
 }
 
 fn pitch_at(s: Tape, slot: u64) -> u64 {
@@ -92,7 +96,7 @@ test "all eleven voices play in time and editing preserves an independent tape" 
     let vocals = 0u64
     for i in 0..BEATS {
         conduct(mut m,s)
-        vocals = maximum(vocals,pitch_at(s,i))
+        vocals = std.num.max(vocals,pitch_at(s,i))
     }
     assert m.step==0 && vocals==SINGERS && m.busy>0.0
     assert (m.until-480.0/s.tempo.to_f64()).abs()<0.00001

@@ -1,5 +1,6 @@
 namespace bonk
 
+@repr(C)
 struct Trial {
     id: u64 = 0
     picks: [u64;5] = [0;5]
@@ -29,7 +30,7 @@ fn prize(lab: Lab, p: Power, i: u64) -> f64 {
     let factor = (1.0 + lab.grants[5].to_f64() * 0.4) * (1.0 + 0.5 * i.to_f64())
     if lab.ward == 4 { factor *= 4.0 }
     if lab.replies[3] == 1 { factor *= 2.0 }
-    hi(p.rate * 60.0, p.tap * 50.0) * factor * p.arcade
+    std.f64.max(p.rate * 60.0, p.tap * 50.0) * factor * p.arcade
 }
 
 fn ready_for(lab: Lab, id: u64) -> bool {
@@ -74,7 +75,7 @@ fn finish_trial(mut lab: Lab, p: Power, mut t: Trial) -> bool {
     t.payout = (prize(lab, p, t.id) * multiplier).ceil()
     earn(mut lab, t.payout)
     if t.score == 5 { lab.shift_games[t.id] = true }
-    lab.best[t.id] = maximum(lab.best[t.id], t.score)
+    lab.best[t.id] = std.num.max(lab.best[t.id], t.score)
     if t.score >= 3 { lab.games[t.id] += 1 }
     lab.rest[t.id] = if t.score >= 3 { 90.0 } else { 20.0 }
     if lab.ward == 4 { lab.rest[t.id] *= 0.25 }

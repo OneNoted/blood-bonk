@@ -1,5 +1,7 @@
 namespace bonk
 
+@repr(C)
+@derive(RecordIO)
 struct OriginalLab {
     drops: f64 = 0.0
     run: f64 = 0.0
@@ -47,23 +49,37 @@ struct OriginalLab {
     last_day: u64 = 0
 }
 
+@repr(C)
+@derive(RecordIO)
 struct OriginalRecord {
     magic: u32 = MAGIC
     version: u32 = SAVE_VERSION
     time: f64 = 0.0
     lab: OriginalLab = OriginalLab {}
     prefs: Preferences = Preferences {}
-    box: Mailbox = Mailbox {}
-    circus: Carnival = Carnival {}
-    dish: Dish = Dish {}
-    trip: Journey = Journey {}
-    fountain: Fountain = Fountain {}
-    tape: Tape = Tape {}
 }
 
-fn migrate(file: Record, old: OriginalRecord) -> Record {
-    if file.version>=4 { return file }
-    let source = old.lab
+fn read_original(mut reader: FileCursor, mut file: Record) {
+    let old = OriginalRecord {}
+    transfer_field(mut old, mut reader)
+    file.magic = old.magic
+    file.version = old.version
+    file.time = old.time
+    file.lab = migrate(old.lab)
+    file.prefs = old.prefs
+    if old.version >= 2 {
+        transfer_field(mut file.box, mut reader)
+        transfer_field(mut file.circus, mut reader)
+    }
+    if old.version >= 3 {
+        transfer_field(mut file.dish, mut reader)
+        transfer_field(mut file.trip, mut reader)
+        transfer_field(mut file.fountain, mut reader)
+        transfer_field(mut file.tape, mut reader)
+    }
+}
+
+fn migrate(source: OriginalLab) -> Lab {
     let l = Lab {
         drops:source.drops,
         run:source.run,
@@ -106,16 +122,11 @@ fn migrate(file: Record, old: OriginalRecord) -> Record {
         streak:source.streak,
         last_day:source.last_day,
     }
-    for k in 0..15 {
-        l.owned[k] = source.owned[k]
-        l.delivered[k] = source.delivered[k]
-        l.studied[GLOBALS+k] = source.studied[20+k]
-        l.studied[GLOBALS+STATIONS+k] = source.studied[35+k]
-    }
-    for k in 0..20 { l.studied[k] = source.studied[k] }
-    for k in 0..60 { l.badges[k] = source.badges[k] }
-    Record {
-        magic:old.magic, version:old.version, time:old.time, lab:l, prefs:old.prefs,
-        box:old.box, circus:old.circus, dish:old.dish, trip:old.trip, fountain:old.fountain, tape:old.tape
-    }
+    let _ = std.slice.copy_from(mut l.owned, source.owned)
+    let _ = std.slice.copy_from(mut l.delivered, source.delivered)
+    let _ = std.slice.copy_from(mut l.studied, source.studied[..20])
+    let _ = std.slice.copy_from(mut l.studied[GLOBALS..], source.studied[20..35])
+    let _ = std.slice.copy_from(mut l.studied[GLOBALS + STATIONS..], source.studied[35..])
+    let _ = std.slice.copy_from(mut l.badges, source.badges)
+    l
 }

@@ -23,6 +23,7 @@ function status(text) {
 async function play() {
   const { instance } = await WebAssembly.instantiateStreaming(fetch("./game.wasm"))
   const app = instance.exports
+  app.__wasm_call_ctors()
   const alloc = bytes => app.blood_alloc(bytes, 8)
   const session = alloc(app.state_bytes())
   const pixels = alloc(app.pixel_count() * 4)
@@ -247,7 +248,7 @@ async function play() {
       if (report > 0) socket.send(new Uint8Array([report]))
     }
     socket?.close()
-    if (app.pause(session)) cloud.flush(true, cloud.store())
+    if (app.pause_lab(session)) cloud.flush(true, cloud.store())
   }
 
   function frame() {

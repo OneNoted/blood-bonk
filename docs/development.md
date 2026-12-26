@@ -4,7 +4,7 @@
 
 ## Local development
 
-Install Git, [mise](https://mise.jdx.dev/) and a native linker for Rust. On Linux, the usual build essentials package supplies the linker. Review [mise.toml](../mise.toml), then run these commands from the repository root.
+Install Git, [mise](https://mise.jdx.dev/), the latest [Blood release](https://github.com/anomalyco/blood#get-started), Clang and [LLD](https://lld.llvm.org/WebAssembly.html). Put `blood`, `clang` and `wasm-ld` on your path. Review [mise.toml](../mise.toml), then run these commands from the repository root.
 
 ```sh
 mise trust
@@ -14,7 +14,7 @@ mise run dev
 
 Open [localhost:8787](http://localhost:8787/). Use localhost for passkey testing. To change the port, run `PORT=8793 mise run dev`.
 
-The first build fetches the [Transfusion](https://github.com/AfkaraLP/transfusion) revision pinned in [mise.toml](../mise.toml), builds it with Cargo and installs the npm lockfile. Wrangler runs the Worker and Durable Object locally. You can play and test without Cloudflare credentials.
+The first build fetches Blood’s [motion](https://github.com/anomalyco/blood/tree/HEAD/pkg/motion) package and installs the npm dependencies. Builds use [package.lock](../package.lock) and [package-lock.json](../package-lock.json). Wrangler runs the Worker and Durable Object locally. You can play and test without Cloudflare credentials.
 
 | Command | What it does |
 | --- | --- |
@@ -27,6 +27,8 @@ The first build fetches the [Transfusion](https://github.com/AfkaraLP/transfusio
 
 The browser suite uses `/usr/bin/chromium`. Override it with `CHROMIUM=/path/to/chrome mise run e2e`. The pacing model buys gear, researches upgrades, completes orders and answers Kit. It skips side activities, prestige and network rewards.
 
+To upgrade an existing Blood installation, run `blood update`. On a compiler upgrade, run `blood pkg update` and review any changes to the lockfile. Mise records the active compiler in `.build/blood-version` so Thermite rebuilds when it changes. The file is ignored by Git.
+
 ## Where things live
 
 | Path | Contents |
@@ -34,12 +36,17 @@ The browser suite uses `/usr/bin/chromium`. Override it with `CHROMIUM=/path/to/
 | [src/game](../src/game) | Simulation, saves, migrations, music and the consequences of [giving Kit custody](../src/game/reviews.blood) |
 | [src/art](../src/art) | Pixel renderer, sprites, the San Francisco skyline and [Globert](../src/art/globert.blood) |
 | [src/ui](../src/ui) | Screens, controls, navigation and input handling |
-| [src/online](../src/online) | Blood drives, scoring, rate limits, protocol and player cards |
+| [src/online](../src/online) | Lab files, cloud save reconciliation, blood drive protocol and player cards |
+| [wasm](../wasm) | Browser exports, Worker scoring and rate limits, and a separate build for developer tools |
 | [src/testing](../src/testing) | Simulated shifts, save fixtures and gameplay tests for both layouts |
 | [web](../web) | Browser bindings for canvas, input, audio, storage and networking |
 | [worker](../worker) | Cloudflare Durable Object, SQLite persistence and [SimpleWebAuthn](https://simplewebauthn.dev/) passkeys |
 
-The two [Blood](https://github.com/anomalyco/blood) entry points are [game.start](../src/game/entry.blood) and [league.open](../src/online/league.blood). Both read the same [save format](../src/online/archive.blood) and use the same [validation rules](../src/game/save.blood). Blood decides which saves to keep and when to ask about a conflict. JavaScript calls the browser and Cloudflare APIs for local storage, files, passkeys, sockets and database access.
+The two production [Blood](https://github.com/anomalyco/blood) entry points are [client.start](../wasm/client/entry.blood) and [league.open](../wasm/league/league.blood). Both read the same [save format](../src/online/archive.blood) and use the same [validation rules](../src/game/save.blood). Blood decides which saves to keep and when to ask about a conflict. JavaScript calls the browser and Cloudflare APIs for local storage, files, passkeys, sockets and database access.
+
+The [compatibility fixtures](../tests/fixtures) include all four save formats, a fictional lab profile, a two-player board and a welcome packet from the original Worker. Keep them unchanged when testing a new compiler. The tests exercise old data in the new code and compare the resulting bytes.
+
+The [record reader and writer](../src/game/record_io.blood) use Blood’s compile-time field information to preserve the original little-endian layout. They skip padding, reject invalid flags and check the version before reading the rest of the lab. If you change a saved field, keep the old layout and add a migration. The browser and Worker exchange the same checksummed JSON that players can export as a `.bonk` file.
 
 ## Host a separate lab
 
@@ -63,6 +70,6 @@ After deployment, `mise run live` compares published assets with the local relea
 
 ## Credits
 
-The [spring sampler](../src/hex/spring.blood) adapts [Hex](https://github.com/anomalyco/hex/blob/c0d3ba8d8d5f5c781ec75dcdb94eac534129ab1d/site/scripts/annotate/spring.blood) to 64-bit floats. Its [MIT notice](../src/hex/LICENSE) ships with the Transfusion and Nunito notices in the release.
+Globert’s bounce uses Blood’s [motion](https://github.com/anomalyco/blood/tree/HEAD/pkg/motion) springs. Earlier versions used a sampler adapted from [Hex](https://github.com/anomalyco/hex/blob/c0d3ba8d8d5f5c781ec75dcdb94eac534129ab1d/site/scripts/annotate/spring.blood). The [license notices](../assets/licenses) and Nunito’s font license ship in `licenses.txt`.
 
 The dialogue, scenarios and portrayals are parody.

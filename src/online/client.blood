@@ -1,7 +1,7 @@
 namespace bonk
 
 fn alias(id: u32) -> Label {
-    let adjective = match (id/11)%24 {
+    let adjective: [u8] = match (id/11)%24 {
         0 => b"Tiny ", 1 => b"Soggy ", 2 => b"Salty ", 3 => b"Rusty ",
         4 => b"Feral ", 5 => b"Fancy ", 6 => b"Cosmic ", 7 => b"Golden ",
         8 => b"Sleepy ", 9 => b"Rare ", 10 => b"Velvet ", 11 => b"Fizzy ",
@@ -9,7 +9,7 @@ fn alias(id: u32) -> Label {
         16 => b"Turbo ", 17 => b"Lucky ", 18 => b"Soft ", 19 => b"Wavy ",
         20 => b"Sunny ", 21 => b"Minty ", 22 => b"Spicy ", _ => b"Sneaky ",
     }
-    let creature = match (id/293)%24 {
+    let creature: [u8] = match (id/293)%24 {
         0 => b"Leech", 1 => b"Scab", 2 => b"Plasma", 3 => b"Intern",
         4 => b"Clot", 5 => b"Vein", 6 => b"Donor", 7 => b"Saline",
         8 => b"Vial", 9 => b"Pipette", 10 => b"Fang", 11 => b"Mite",
@@ -24,12 +24,12 @@ fn alias(id: u32) -> Label {
 }
 
 fn time_left(l: Live) -> f64 {
-    hi(0.0, ((l.board.event+1)*ROUND_SECONDS).to_f64()-l.epoch)
+    std.f64.max(0.0, ((l.board.event+1)*ROUND_SECONDS).to_f64()-l.epoch)
 }
 
-fn score_bonus(lab: Lab, p: Power, level: u32) -> f64 {
+fn score_bonus(p: Power, level: u32) -> f64 {
     let x = if level == 3 { 4.0 } else if level == 2 { 2.0 } else { 1.0 }
-    hi(p.rate * 45.0, p.tap * 30.0) * x
+    std.f64.max(p.rate * 45.0, p.tap * 30.0) * x
 }
 
 fn update_standings(mut a: Session, packet: News) {
@@ -37,43 +37,42 @@ fn update_standings(mut a: Session, packet: News) {
     if packet.hello {
         a.live = Live { number: packet.id, connected: true }
     }
-    let l = a.live
-    if !l.connected { return }
-    if packet.board.event != l.board.event {
-        l.given = 0
-        l.milestone = 0
-        l.reward = 0.0
+    if !a.live.connected { return }
+    if packet.board.event != a.live.board.event {
+        a.live.given = 0
+        a.live.milestone = 0
+        a.live.reward = 0.0
     }
-    if l.board.day != packet.board.day { l.today = 0 }
-    l.board = packet.board
-    l.epoch = packet.time.to_f64()
-    l.online = packet.connected
-    if packet.id == l.number {
-        l.card = packet.card
-        l.given = packet.given
-        l.today = packet.today
-        l.life = packet.life
+    if a.live.board.day != packet.board.day { a.live.today = 0 }
+    a.live.board = packet.board.clone()
+    a.live.epoch = packet.time.to_f64()
+    a.live.online = packet.connected
+    if packet.id == a.live.number {
+        a.live.card = packet.card
+        a.live.given = packet.given
+        a.live.today = packet.today
+        a.live.life = packet.life
     } else if packet.taps > 0 {
-        l.remote = packet.id
-        l.pulse = a.age + 1.5
+        a.live.remote = packet.id
+        a.live.pulse = a.age + 1.5
         if a.screen == .Floor { spray(mut a,54,184,MINT,3,2) }
     }
-    let level = tier(l.board)
-    if a.lab.event_id != l.board.event {
-        a.lab.event_id = l.board.event
+    let level = tier(a.live.board)
+    if a.lab.event_id != a.live.board.event {
+        a.lab.event_id = a.live.board.event
         a.lab.event_tier = 0
     }
-    if l.given > 0 && level > a.lab.event_tier {
+    if a.live.given > 0 && level > a.lab.event_tier {
         let payment = 0.0
         if a.lab.event_tier == 0 { a.lab.drives += 1 }
         while a.lab.event_tier < level {
             a.lab.event_tier += 1
             a.lab.medals += 1
-            payment += score_bonus(a.lab,a.p,a.lab.event_tier)
+            payment += score_bonus(a.p,a.lab.event_tier)
         }
         payment = payment.ceil()
-        l.reward += payment
-        l.milestone = level
+        a.live.reward += payment
+        a.live.milestone = level
         earn(mut a.lab,payment)
         a.save = true
         let message = amount(b"Drive complete!  +", payment,b" drops")
@@ -81,14 +80,13 @@ fn update_standings(mut a: Session, packet: News) {
         sound(mut a,8)
         spray(mut a,192,185,GOLD,28,1)
     }
-    a.live = l
 }
 
 fn send_tick(mut a: Session) -> i32 {
     if !a.live.connected || a.live.heartbeat > a.age { return -1 }
     let taps = a.live.pending
     a.live.pending = 0
-    a.live.heartbeat = a.age + if taps > 0 { 1.5 } else { lo(25.0,hi(1.0,time_left(a.live)+0.4)) }
+    a.live.heartbeat = a.age + if taps > 0 { 1.5 } else { std.f64.min(25.0,std.f64.max(1.0,time_left(a.live)+0.4)) }
     taps.to_i32()
 }
 

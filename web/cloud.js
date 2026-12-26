@@ -27,7 +27,6 @@ export function cloudStorage(io) {
   const { app, session, fileKey, alloc, bytes, now } = io
   const backupKey = fileKey + "-previous"
   const metaKey = fileKey + "-sync"
-  const raw = alloc(app.save_bytes())
   const limit = app.archive_limit()
   const text = alloc(limit)
   const fields = alloc(16)
@@ -38,8 +37,8 @@ export function cloudStorage(io) {
   function incoming(data = "") {
     if (typeof data !== "string" || data.length > limit) throw new Error("Invalid lab file")
     const { read, written } = encoder.encodeInto(data, bytes(text, limit))
-    if (read !== data.length || !app.unpack(session, text, written, raw, app.save_bytes())) throw new Error("Invalid lab file")
-    return [raw, raw, now()]
+    if (read !== data.length) throw new Error("Invalid lab file")
+    return [text, written, now()]
   }
 
   function restore(data, source) {
@@ -48,7 +47,7 @@ export function cloudStorage(io) {
   }
 
   function encode() {
-    const n = app.archive(session, raw, raw, app.save_bytes(), text, limit, now())
+    const n = app.archive(session, now(), text, limit)
     if (!n) throw new Error("Could not export lab")
     return decoder.decode(bytes(text, n))
   }

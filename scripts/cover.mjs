@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync } from "node:fs"
 import { execFileSync } from "node:child_process"
 
-const app = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(".build/cover.wasm"))).exports
+const app = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(".build/tools.wasm"))).exports
+app.__wasm_call_ctors()
 const count = 2120000
 const pixels = app.blood_alloc(count * 4, 8)
 const raw = ["-size", "400x210", "-depth", "8", "rgba:-"]

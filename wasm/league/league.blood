@@ -1,5 +1,7 @@
 namespace league
 
+@repr(C)
+@derive(Copy)
 struct Profile {
     id: u32 = 0
     day: u32 = 0
@@ -54,12 +56,12 @@ fn advance(mut board: bonk.Board, mut player: Profile, time: u32, online: u32) {
 
 fn credit(mut p: Profile, now: f64, requested: u32) -> u32 {
     if requested == 0 || requested > 32 { return 0 }
-    let elapsed = if p.last > 0.0 { bonk.hi(0.0, now-p.last) } else { 0.0 }
-    let available = bonk.lo(28.0, p.credit + elapsed * 10.0)
+    let elapsed = if p.last > 0.0 { std.f64.max(0.0, now-p.last) } else { 0.0 }
+    let available = std.f64.min(28.0, p.credit + elapsed * 10.0)
     let accepted = if requested.to_f64() <= available { requested } else { available.floor().to_u32() }
     if accepted == 0 { return 0 }
     p.credit = available - accepted.to_f64()
-    p.last = bonk.hi(now, p.last)
+    p.last = std.f64.max(now, p.last)
     accepted
 }
 
@@ -85,7 +87,7 @@ fn profile_size() -> i32 { bonk.PROFILE_SIZE }
 @export("news_size")
 fn news_size() -> i32 { bonk.NEWS_SIZE }
 
-@export("open")
+@export("open_lab")
 fn open(mut board: bonk.Board, mut p: Profile, mut news: bonk.News, seed: u32, now: f64, online: u32, taps: u32, hello: bool) -> u32 {
     let changed = 0u32
     let time = now.to_u32()
@@ -102,11 +104,10 @@ fn open(mut board: bonk.Board, mut p: Profile, mut news: bonk.News, seed: u32, n
         changed = changed | 3
     }
     if previous != bonk.tier(board) { changed = changed | 4 }
-    news = bonk.News { board, hello, connected: online, time, id: p.id, today: p.today, life: p.life, given: p.given, taps: n, card: p.card }
+    news = bonk.News { board: board.clone(), hello, connected: online, time, id: p.id, today: p.today, life: p.life, given: p.given, taps: n, card: p.card }
     changed
 }
 
-@export("presence")
 fn presence(mut n: bonk.News, count: u32) {
     n.hello = false
     n.taps = 0

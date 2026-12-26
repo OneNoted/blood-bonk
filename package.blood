@@ -2,5 +2,6 @@ Package {
     name: "bonk"
     version: "1.0.0"
     src: "src"
-    entry: "game.start"
+    caps: []
+    deps: [Dep { name: "motion", source: .Blood, caps: [] }]
 }

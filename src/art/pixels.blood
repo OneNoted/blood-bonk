@@ -27,8 +27,6 @@ const VIOLET: u32 = 0x8c65c7
 const LILAC: u32 = 0xc7a4ff
 const WINE: u32 = 0x551d42
 
-fn smaller(a: i32, b: i32) -> i32 { if a < b { a } else { b } }
-fn larger(a: i32, b: i32) -> i32 { if a > b { a } else { b } }
 fn rounded(v: f64) -> i32 { v.round().to_i32() }
 
 const VIEW_W: i32 = 680
@@ -46,50 +44,53 @@ struct Canvas {
     h: i32
 }
 
+@repr(C)
+@derive(Copy)
 struct Tile {
     base: i32 = 0
     w: i32 = 0
     h: i32 = 0
 }
 
-fn paint(r: Canvas, c: u32) {
+fn paint(mut r: Canvas, c: u32) {
     r.p[0] = 0xff000000u32 | ((c & 255) << 16) | (c & 65280) | (c >> 16)
 }
 
-fn block(r: Canvas, x: i32, y: i32, w: i32, h: i32) {
-    let py = larger(0, y) * r.d
-    let top = smaller(r.h, y + h) * r.d
-    let start = larger(0, x) * r.d
-    let end = smaller(r.w, x + w) * r.d
+fn block(mut r: Canvas, x: i32, y: i32, w: i32, h: i32) {
+    let py = std.num.max(0, y) * r.d
+    let top = std.num.min(r.h, y + h) * r.d
+    let start = std.num.max(0, x) * r.d
+    let end = std.num.min(r.w, x + w) * r.d
+    if start >= end { return }
+    let stride = r.w * r.d
     let color = r.p[0]
     while py < top {
-        let i = r.base + py * r.w * r.d + start
-        let last = i + end - start
-        while i < last { r.p[i] = color; i += 1 }
+        let row = r.base + py * stride
+        std.slice.fill(mut r.p[(row + start).to_u64()..(row + end).to_u64()], color)
         py += 1
     }
 }
 
-fn box(r: Canvas, x: i32, y: i32, w: i32, h: i32, c: u32) {
-    paint(r, c)
-    block(r, x, y, w, h)
+fn box(mut r: Canvas, x: i32, y: i32, w: i32, h: i32, c: u32) {
+    paint(mut r, c)
+    block(mut r, x, y, w, h)
 }
 
-fn pixel(r: Canvas, x: i32, y: i32, c: u32) {
-    box(r, x, y, 1, 1, c)
+fn pixel(mut r: Canvas, x: i32, y: i32, c: u32) {
+    box(mut r, x, y, 1, 1, c)
 }
 
-fn line(r: Canvas, x: i32, y: i32, u: i32, v: i32, c: u32) {
-    paint(r, c)
-    let dx = larger(x-u, u-x)
-    let dy = -larger(y-v, v-y)
+fn line(mut r: Canvas, x: i32, y: i32, u: i32, v: i32, c: u32) {
+    paint(mut r, c)
+    let dx = std.num.max(x-u, u-x)
+    let dy = -std.num.max(y-v, v-y)
     let sx: i32 = if x < u { 1 } else { -1 }
     let sy: i32 = if y < v { 1 } else { -1 }
     let error = dx + dy
     let a = x
     let b = y
     while true {
-        block(r, a, b, 1, 1)
+        block(mut r, a, b, 1, 1)
         if a == u && b == v { break }
         let d = error * 2
         if d >= dy { error += dy; a += sx }
@@ -97,58 +98,58 @@ fn line(r: Canvas, x: i32, y: i32, u: i32, v: i32, c: u32) {
     }
 }
 
-fn rect(r: Canvas, x: i32, y: i32, w: i32, h: i32, c: u32) {
-    paint(r, c)
-    block(r, x + 1, y, w - 2, h)
-    block(r, x, y + 1, w, h - 2)
+fn rect(mut r: Canvas, x: i32, y: i32, w: i32, h: i32, c: u32) {
+    paint(mut r, c)
+    block(mut r, x + 1, y, w - 2, h)
+    block(mut r, x, y + 1, w, h - 2)
 }
 
-fn soft(r: Canvas, x: i32, y: i32, w: i32, h: i32, c: u32) {
-    paint(r, c)
-    block(r, x + 3, y, w - 6, h)
-    block(r, x + 1, y + 1, w - 2, h - 2)
-    block(r, x, y + 3, w, h - 6)
+fn soft(mut r: Canvas, x: i32, y: i32, w: i32, h: i32, c: u32) {
+    paint(mut r, c)
+    block(mut r, x + 3, y, w - 6, h)
+    block(mut r, x + 1, y + 1, w - 2, h - 2)
+    block(mut r, x, y + 3, w, h - 6)
 }
 
-fn oval(r: Canvas, cx: i32, cy: i32, rx: i32, ry: i32, c: u32) {
-    paint(r, c)
+fn oval(mut r: Canvas, cx: i32, cy: i32, rx: i32, ry: i32, c: u32) {
+    paint(mut r, c)
     let i = -ry
     while i <= ry {
         let span = rounded(rx.to_f64() * (1.0 - (i*i).to_f64() / ((ry*ry).to_f64() + ry.to_f64()*0.5)).sqrt())
-        block(r, cx - span, cy + i, span * 2 + 1, 1)
+        block(mut r, cx - span, cy + i, span * 2 + 1, 1)
         i += 1
     }
 }
 
-fn capsule(r: Canvas, x: i32, y: i32, w: i32, h: i32, fill: u32, light: u32, dark: u32) {
-    soft(r, x, y, w, h, INK)
-    rect(r, x + 2, y + 2, w - 4, h - 4, dark)
-    rect(r, x + 2, y + 2, w - 4, h - 6, light)
-    rect(r, x + 3, y + 4, w - 6, h - 8, fill)
+fn capsule(mut r: Canvas, x: i32, y: i32, w: i32, h: i32, fill: u32, light: u32, dark: u32) {
+    soft(mut r, x, y, w, h, INK)
+    rect(mut r, x + 2, y + 2, w - 4, h - 4, dark)
+    rect(mut r, x + 2, y + 2, w - 4, h - 6, light)
+    rect(mut r, x + 3, y + 4, w - 6, h - 8, fill)
 }
 
-fn well(r: Canvas, x: i32, y: i32, w: i32, h: i32, fill: u32) {
-    soft(r, x, y + 1, w, h + 1, FROST)
-    soft(r, x, y, w, h, INK)
-    rect(r, x + 2, y + 2, w - 4, h - 4, fill)
+fn well(mut r: Canvas, x: i32, y: i32, w: i32, h: i32, fill: u32) {
+    soft(mut r, x, y + 1, w, h + 1, FROST)
+    soft(mut r, x, y, w, h, INK)
+    rect(mut r, x + 2, y + 2, w - 4, h - 4, fill)
 }
 
-fn texture(r: Canvas, w: i32, h: i32) -> Tile {
+fn texture(mut r: Canvas, w: i32, h: i32) -> Tile {
     let base = r.p[1].to_i32()
     r.p[1] += (w*h).to_u32()
     Tile { base, w, h }
 }
 
-fn target(r: Canvas, t: Tile) -> Canvas {
+fn target(mut r: Canvas, t: Tile) -> Canvas {
     Canvas { p: r.p, font: r.font, base: t.base, w: t.w, h: t.h }
 }
 
-fn put(r: Canvas, t: Tile, x: i32, y: i32, w: i32, h: i32) {
+fn put(mut r: Canvas, t: Tile, x: i32, y: i32, w: i32, h: i32) {
     if w <= 0 || h <= 0 || t.base == 0 { return }
-    let sy = larger(0, -y)
-    let y1 = smaller(h, r.h-y)
-    let x0 = larger(0, -x)
-    let x1 = smaller(w, r.w-x)
+    let sy = std.num.max(0, -y)
+    let y1 = std.num.min(h, r.h-y)
+    let x0 = std.num.max(0, -x)
+    let x1 = std.num.min(w, r.w-x)
     let stride = r.w*r.d
     while sy < y1 {
         let src = t.base + (sy * t.h / h) * t.w
@@ -156,19 +157,19 @@ fn put(r: Canvas, t: Tile, x: i32, y: i32, w: i32, h: i32) {
         let sx = x0
         if r.d == 1 {
             while sx < x1 {
-                let pixel = r.p[src + sx*t.w/w]
-                if pixel != 0 { r.p[dst + sx] = pixel }
+                let pixel = r.p[(src + sx*t.w/w).to_u64()]
+                if pixel != 0 { r.p[(dst + sx).to_u64()] = pixel }
                 sx += 1
             }
         } else {
             while sx < x1 {
-                let pixel = r.p[src + sx*t.w/w]
+                let pixel = r.p[(src + sx*t.w/w).to_u64()]
                 if pixel != 0 {
                     let a = dst + sx*2
-                    r.p[a] = pixel
-                    r.p[a+1] = pixel
-                    r.p[a+stride] = pixel
-                    r.p[a+stride+1] = pixel
+                    r.p[a.to_u64()] = pixel
+                    r.p[(a+1).to_u64()] = pixel
+                    r.p[(a+stride).to_u64()] = pixel
+                    r.p[(a+stride+1).to_u64()] = pixel
                 }
                 sx += 1
             }
@@ -177,58 +178,52 @@ fn put(r: Canvas, t: Tile, x: i32, y: i32, w: i32, h: i32) {
     }
 }
 
-fn dim(r: Canvas) {
-    let n = r.base
+fn dim(mut r: Canvas) {
     let end = r.base + r.w * r.h * r.d * r.d
-    while n < end {
-        r.p[n] = 0xff1a0b0bu32 + ((r.p[n] >> 2) & 0x003f3f3fu32)
-        n += 1
+    for i in r.base.to_u64()..end.to_u64() {
+        r.p[i] = 0xff1a0b0bu32 + ((r.p[i] >> 2) & 0x003f3f3fu32)
     }
 }
 
-struct Stripe { dots: [u8] }
-struct Picture { rows: [Stripe], w: i32 = 0, h: i32 = 0 }
+struct Picture { rows: Vec<str>, w: i32, h: i32 }
 
-fn picture(lines: Vec<str>) -> Picture {
-    let rows: Vec<Stripe> = []
-    let w: i32 = 0
-    for line in lines {
-        rows.push(Stripe { dots: std.text.to_bytes(line) })
-        w = larger(w, line.len().to_i32())
-    }
-    Picture { rows, w, h: rows.len().to_i32() }
+fn picture(move rows: Vec<str>) -> Picture {
+    let w = 0u64
+    for line in rows { w = std.num.max(w, line.len()) }
+    let h = rows.len().to_i32()
+    Picture { rows: move rows, w: w.to_i32(), h }
 }
 
-fn decal(r: Canvas, x: i32, y: i32, size: i32, palette: [u32], art: Picture) {
-    for j in 0..art.rows.len {
-        let row = art.rows[j].dots
+fn decal(mut r: Canvas, x: i32, y: i32, size: i32, palette: [u32], art: Picture) {
+    for j in 0..art.rows.len() {
+        let row: [u8] = art.rows[j]
         let i: u64 = 0
-        while i < row.len {
+        while i < row.len() {
             let code = row[i]
             let start = i
             i += 1
-            while i < row.len && row[i] == code { i += 1 }
+            while i < row.len() && row[i] == code { i += 1 }
             if code == '.' || code == ' ' { continue }
             let id = if code >= 'a' { code - 'a' + 10 } else { code - '0' }
-            box(r, x + start.to_i32() * size, y + j.to_i32() * size, (i - start).to_i32() * size, size, palette[id])
+            box(mut r, x + start.to_i32() * size, y + j.to_i32() * size, (i - start).to_i32() * size, size, palette[id])
         }
     }
 }
 
-fn glint(r: Canvas, x: i32, y: i32, d: i32, c: u32) {
-    paint(r, c)
-    block(r, x - d, y, d*2+1, 1)
-    block(r, x, y - d, 1, d*2+1)
-    if d > 2 { block(r, x - 1, y - 1, 3, 3) }
+fn glint(mut r: Canvas, x: i32, y: i32, d: i32, c: u32) {
+    paint(mut r, c)
+    block(mut r, x - d, y, d*2+1, 1)
+    block(mut r, x, y - d, 1, d*2+1)
+    if d > 2 { block(mut r, x - 1, y - 1, 3, 3) }
     if d > 4 {
-        block(r, x - 1, y - 3, 3, 7)
-        block(r, x - 3, y - 1, 7, 3)
+        block(mut r, x - 1, y - 3, 3, 7)
+        block(mut r, x - 3, y - 1, 7, 3)
     }
 }
 
-fn bolt(r: Canvas, x: i32, y: i32) {
-    rect(r, x - 2, y - 2, 5, 6, FROST)
-    rect(r, x - 2, y - 2, 5, 5, NAVY)
-    rect(r, x - 1, y - 1, 3, 3, STEEL)
-    line(r, x - 1, y + 1, x + 1, y - 1, NAVY)
+fn bolt(mut r: Canvas, x: i32, y: i32) {
+    rect(mut r, x - 2, y - 2, 5, 6, FROST)
+    rect(mut r, x - 2, y - 2, 5, 5, NAVY)
+    rect(mut r, x - 1, y - 1, 3, 3, STEEL)
+    line(mut r, x - 1, y + 1, x + 1, y - 1, NAVY)
 }

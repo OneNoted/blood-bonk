@@ -1,13 +1,14 @@
 namespace bonk
 
-copy enum Metric {
+@derive(Copy)
+enum Metric {
     Drops, Taps, Rate, Rush, Gold, Study, Units, Order, Paper, Away, Chat, Secret, Super,
     Station { id: u64 }, Wins { id: u64 }, Perfect { id: u64 }
 }
 
 struct Goal {
     name: [u8]
-    task: [u8]
+    task: str
     metric: Metric
     target: f64
     report: [u8] = b""
@@ -35,144 +36,144 @@ fn progress(lab: Lab, metric: Metric) -> f64 {
     }
 }
 
-fn job(name: [u8], task: [u8], metric: Metric, target: f64, prize: f64, report: [u8]) -> Goal {
-    Goal { name, task, metric, target, prize, report }
+fn job(name: [u8], move task: str, metric: Metric, target: f64, prize: f64, report: [u8]) -> Goal {
+    Goal { name, task: move task, metric, target, prize, report }
 }
 
-fn orders() -> Vec<Goal> {
+fn orders() -> [Goal; 30] {
     [
-        job(b"Product discovery", b"Bonk Globert 10 times", .Taps, 10.0, 10.0,
+        job(b"Product discovery", "Bonk Globert 10 times", .Taps, 10.0, 10.0,
             b"Ten bonks. One active user. Great retention. Please don't ask if he can leave."),
-        job(b"Vibe check", b"Buy a pipette", .Station { id: 0 }, 1.0, 15.0,
+        job(b"Vibe check", "Buy a pipette", .Station { id: 0 }, 1.0, 15.0,
             b"Our pipette just raised a seed round. It promises to automate the second drop."),
-        job(b"Go viral", b"Trigger a Blood Rush", .Rush, 1.0, 24.0,
+        job(b"Go viral", "Trigger a Blood Rush", .Rush, 1.0, 24.0,
             b"The graph went vertical. Keith wants to know if we can keep it like that until Tuesday."),
-        job(b"Ship an MVP", b"Finish a research project", .Study, 1.0, 40.0,
+        job(b"Ship an MVP", "Finish a research project", .Study, 1.0, 40.0,
             b"We shipped the minimum viable patient. The rest of him is on the roadmap."),
-        job(b"Friends and family", b"Hire a VC leech", .Station { id: 1 }, 1.0, 55.0,
+        job(b"Friends and family", "Hire a VC leech", .Station { id: 1 }, 1.0, 55.0,
             b"Keith wired us $500K. We now have a board, two board observers and a very small pond."),
-        job(b"We're hiring", b"Buy 10 pieces of gear", .Units, 10.0, 180.0,
+        job(b"We're hiring", "Buy 10 pieces of gear", .Units, 10.0, 180.0,
             b"Nine engineers and a person to ask why the onboarding isn't a single button."),
-        job(b"Key person risk", b"Hire a lab intern", .Station { id: 2 }, 1.0, 350.0,
+        job(b"Key person risk", "Hire a lab intern", .Station { id: 2 }, 1.0, 350.0,
             b"June fixed the lab in eleven minutes. Ten of those were spent finding the Wi-Fi password."),
-        job(b"Traction", b"Collect 2,500 drops in total", .Drops, 2500.0, 550.0,
+        job(b"Traction", "Collect 2,500 drops in total", .Drops, 2500.0, 550.0,
             b"Congrats on the launch! The waitlist has overtaken the population of Earth."),
-        job(b"The first pivot", b"Install a centrifuge", .Station { id: 3 }, 1.0, 4800.0,
+        job(b"The first pivot", "Install a centrifuge", .Station { id: 3 }, 1.0, 4800.0,
             b"Keith saw the numbers go round and round. He'd like to lead the next one."),
-        job(b"Peer reviewed", b"Finish 5 research projects", .Study, 5.0, 15000.0,
+        job(b"Peer reviewed", "Finish 5 research projects", .Study, 5.0, 15000.0,
             b"Our paper was rejected by three agents. Their prompts were identical down to the typo."),
-        job(b"Default alive", b"Raise a Series B+", .Station { id: 4 }, 1.0, 120000.0,
+        job(b"Default alive", "Raise a Series B+", .Station { id: 4 }, 1.0, 120000.0,
             b"Keith gave us enough runway to figure out what we do. We've ordered fleece vests."),
-        job(b"Throughput", b"Reach 1K drops per second", .Rate, 1000.0, 250000.0,
+        job(b"Throughput", "Reach 1K drops per second", .Rate, 1000.0, 250000.0,
             b"We could collect a thousand drops a second. Someone put a spinner in to make it look like we're thinking."),
-        job(b"Self-driving", b"Launch a Waymosquito", .Station { id: 5 }, 1.0, 2.5e6,
+        job(b"Self-driving", "Launch a Waymosquito", .Station { id: 5 }, 1.0, 2.5e6,
             b"It took the scenic route to SFO. Very scenic. It's in Oakland."),
-        job(b"Unicorn", b"Collect 1 billion drops", .Drops, 1.0e9, 1.2e8,
+        job(b"Unicorn", "Collect 1 billion drops", .Drops, 1.0e9, 1.2e8,
             b"A billion drops! We can publish the paper. We can also rent a one-bedroom in the Mission."),
-        job(b"Async standup", b"Build an Agent swarm", .Station { id: 6 }, 1.0, 8e7,
+        job(b"Async standup", "Build an Agent swarm", .Station { id: 6 }, 1.0, 8e7,
             b"The agents have reviewed each other's work. Every comment starts with 'You're absolutely right!'"),
-        job(b"Live-work space", b"Rent a Hacker house", .Station { id: 7 }, 1.0, 1.7e9,
+        job(b"Live-work space", "Rent a Hacker house", .Station { id: 7 }, 1.0, 1.7e9,
             b"The house has a cold plunge. It's the bathtub. PG&E is on its way."),
-        job(b"Headcount", b"Buy 100 pieces of gear", .Units, 100.0, 5e9,
+        job(b"Headcount", "Buy 100 pieces of gear", .Units, 100.0, 5e9,
             b"We crossed 100 employees. Keith just hired a VP of remembering what the first 99 do."),
-        job(b"GPU rich", b"Plant an H100 farm", .Station { id: 8 }, 1.0, 4.5e10,
+        job(b"GPU rich", "Plant an H100 farm", .Station { id: 8 }, 1.0, 4.5e10,
             b"I asked the farmer if the chips were organic. He said they're mostly sand."),
-        job(b"PhD speedrun", b"Finish 30 research projects", .Study, 30.0, 2e11,
+        job(b"PhD speedrun", "Finish 30 research projects", .Study, 30.0, 2e11,
             b"The model finished a doctorate between two stoplights. So did I. It's a very long light."),
-        job(b"BYO grid", b"Start a Tiny reactor", .Station { id: 9 }, 1.0, 3.3e12,
+        job(b"BYO grid", "Start a Tiny reactor", .Station { id: 9 }, 1.0, 3.3e12,
             b"You can see the lab from Marin! Our landlord says this counts as a second sign."),
-        job(b"Runaway scaling", b"Collect 100 trillion drops", .Drops, 1.0e14, 7.5e12,
+        job(b"Runaway scaling", "Collect 100 trillion drops", .Drops, 1.0e14, 7.5e12,
             b"That should be enough training data. I heard myself say it. I can't take it back."),
-        job(b"Mass transit", b"Connect the BART API", .Station { id: 10 }, 1.0, 1.35e14,
+        job(b"Mass transit", "Connect the BART API", .Station { id: 10 }, 1.0, 1.35e14,
             b"The patient is two stops away. Three if we need to transfer at 12th Street."),
-        job(b"Going remote", b"Open a Moonshot lab", .Station { id: 11 }, 1.0, 1.6e16,
+        job(b"Going remote", "Open a Moonshot lab", .Station { id: 11 }, 1.0, 1.6e16,
             b"They say the moon is the next SF. There's already an invite-only run club."),
-        job(b"Infinite context", b"Reach 10T drops per second", .Rate, 1.0e13, 4.8e16,
+        job(b"Infinite context", "Reach 10T drops per second", .Rate, 1.0e13, 4.8e16,
             b"The entire history of human knowledge now fits between 'You are' and 'a helpful assistant'."),
-        job(b"Any day now", b"Buy AGI next week", .Station { id: 12 }, 1.0, 1.75e18,
+        job(b"Any day now", "Buy AGI next week", .Station { id: 12 }, 1.0, 1.75e18,
             b"We asked it to solve the alignment problem. The div is dead center. Beautiful work."),
-        job(b"Data moat", b"Collect 100Qi drops", .Drops, 1.0e20, 8.9e18,
+        job(b"Data moat", "Collect 100Qi drops", .Drops, 1.0e20, 8.9e18,
             b"We filled the moat. Somebody fine-tuned a bridge."),
-        job(b"Orbital burn", b"Build a Dyson cluster", .Station { id: 13 }, 1.0, 1.6e20,
+        job(b"Orbital burn", "Build a Dyson cluster", .Station { id: 13 }, 1.0, 1.6e20,
             b"The data center just eclipsed the sun. We switched the pitch deck to dark mode."),
-        job(b"Last human eval", b"Finish 47 research projects", .Study, 47.0, 8e20,
+        job(b"Last human eval", "Finish 47 research projects", .Study, 47.0, 8e20,
             b"The test asks you to identify 9 photos of a traffic light. The traffic light has retained counsel."),
-        job(b"The singularity", b"Buy the Singularity", .Station { id: 14 }, 1.0, 2.6e22,
+        job(b"The singularity", "Buy the Singularity", .Station { id: 14 }, 1.0, 2.6e22,
             b"We have reached the singularity. A voice beyond space and time just asked if we have a minute to sync."),
-        job(b"Acqui-hired", b"Collect 10Sp drops", .Drops, 1.0e25, 2.5e24,
+        job(b"Acqui-hired", "Collect 10Sp drops", .Drops, 1.0e25, 2.5e24,
             b"Globert acquired the lab. You're fully vested. It's a tiny fleece vest. He's holding it out for you.")
     ]
 }
 
-fn award(name: [u8], task: [u8], metric: Metric, target: f64) -> Goal {
-    Goal { name, task, metric, target }
+fn award(name: [u8], move task: str, metric: Metric, target: f64) -> Goal {
+    Goal { name, task: move task, metric, target }
 }
 
-fn achievements(gear: Vec<Station>) -> Vec<Goal> {
+fn achievements() -> Vec<Goal> {
     let list: Vec<Goal> = [
-        award(b"First daily active user", b"Bonk Globert", .Taps, 1.0),
-        award(b"Design partner", b"Bonk 100 times", .Taps, 100.0),
-        award(b"Power user", b"Bonk 500 times", .Taps, 500.0),
-        award(b"1K ARR", b"Bonk 1,000 times", .Taps, 1000.0),
-        award(b"Human in the loop", b"Bonk 5,000 times", .Taps, 5000.0),
-        award(b"Ten thousand tokens", b"Bonk 10,000 times", .Taps, 10000.0),
-        award(b"Pre-seed", b"Collect 100 drops", .Drops, 100.0),
-        award(b"Angel round", b"Collect 1,000 drops", .Drops, 1000.0),
-        award(b"Ramen profitable", b"Collect 10K drops", .Drops, 1.0e4),
-        award(b"SaaS money", b"Collect 100K drops", .Drops, 1.0e5),
-        award(b"Millionaire on paper", b"Collect 1M drops", .Drops, 1.0e6),
-        award(b"SoftBank called", b"Collect 100M drops", .Drops, 1.0e8),
-        award(b"Unicorn", b"Collect 1B drops", .Drops, 1.0e9),
-        award(b"Decacorn's big brother", b"Collect 100B drops", .Drops, 1.0e11),
-        award(b"Trillion parameters", b"Collect 1T drops", .Drops, 1.0e12),
-        award(b"Out of training data", b"Collect 100T drops", .Drops, 1.0e14),
-        award(b"Where did the sun go?", b"Collect 1Qa drops", .Drops, 1.0e15),
-        award(b"Post-scarcity", b"Collect 1Qi drops", .Drops, 1.0e18),
-        award(b"Launch day", b"Trigger a rush", .Rush, 1.0),
-        award(b"Ship it again", b"Trigger 10 rushes", .Rush, 10.0),
-        award(b"Hustle culture", b"Trigger 100 rushes", .Rush, 100.0),
-        award(b"First check", b"Catch a gold platelet", .Gold, 1.0),
-        award(b"Hot round", b"Catch 10 platelets", .Gold, 10.0),
-        award(b"Dry powder", b"Catch 50 platelets", .Gold, 50.0),
-        award(b"Read the docs", b"Finish 5 studies", .Study, 5.0),
-        award(b"Research engineer", b"Finish 25 studies", .Study, 25.0),
-        award(b"AGI confirmed", b"Finish 50 studies", .Study, 50.0),
-        award(b"Founding employee", b"File 5 orders", .Order, 5.0),
-        award(b"Chief of staff", b"File 15 orders", .Order, 15.0),
-        award(b"Golden parachute", b"File all 30 orders", .Order, 30.0),
-        award(b"ArXiv debut", b"Publish a paper", .Paper, 1.0),
-        award(b"Citation ring", b"Publish 3 papers", .Paper, 3.0),
-        award(b"Tenure unlocked", b"Publish 10 papers", .Paper, 10.0),
-        award(b"Async work", b"Earn 1K while away", .Away, 1.0e3),
-        award(b"Four-hour workweek", b"Earn 1M while away", .Away, 1.0e6),
-        award(b"Customer interviews", b"Chat with Dr. Clot 10 times", .Chat, 10.0),
-        award(b"Feature flag", b"Find the lab's hidden switch", .Secret, 1.0),
-        award(b"Founder instincts", b"Land 25 super bonks", .Super, 25.0),
-        award(b"Blitzscaling", b"Buy 500 pieces of gear", .Units, 500.0),
-        award(b"Spinning up", b"Win Spin Class", .Wins { id: 0 }, 1.0),
-        award(b"Large context", b"Win Total Recall", .Wins { id: 1 }, 1.0),
-        award(b"Manual labeling", b"Win Slide Sorter", .Wins { id: 2 }, 1.0),
-        award(b"Perfect timing", b"Score 5 in Spin Class", .Perfect { id: 0 }, 5.0),
-        award(b"Total context window", b"Score 5 in Total Recall", .Perfect { id: 1 }, 5.0),
-        award(b"Golden dataset", b"Score 5 in Slide Sorter", .Perfect { id: 2 }, 5.0)
+        award(b"First daily active user", "Bonk Globert", .Taps, 1.0),
+        award(b"Design partner", "Bonk 100 times", .Taps, 100.0),
+        award(b"Power user", "Bonk 500 times", .Taps, 500.0),
+        award(b"1K ARR", "Bonk 1,000 times", .Taps, 1000.0),
+        award(b"Human in the loop", "Bonk 5,000 times", .Taps, 5000.0),
+        award(b"Ten thousand tokens", "Bonk 10,000 times", .Taps, 10000.0),
+        award(b"Pre-seed", "Collect 100 drops", .Drops, 100.0),
+        award(b"Angel round", "Collect 1,000 drops", .Drops, 1000.0),
+        award(b"Ramen profitable", "Collect 10K drops", .Drops, 1.0e4),
+        award(b"SaaS money", "Collect 100K drops", .Drops, 1.0e5),
+        award(b"Millionaire on paper", "Collect 1M drops", .Drops, 1.0e6),
+        award(b"SoftBank called", "Collect 100M drops", .Drops, 1.0e8),
+        award(b"Unicorn", "Collect 1B drops", .Drops, 1.0e9),
+        award(b"Decacorn's big brother", "Collect 100B drops", .Drops, 1.0e11),
+        award(b"Trillion parameters", "Collect 1T drops", .Drops, 1.0e12),
+        award(b"Out of training data", "Collect 100T drops", .Drops, 1.0e14),
+        award(b"Where did the sun go?", "Collect 1Qa drops", .Drops, 1.0e15),
+        award(b"Post-scarcity", "Collect 1Qi drops", .Drops, 1.0e18),
+        award(b"Launch day", "Trigger a rush", .Rush, 1.0),
+        award(b"Ship it again", "Trigger 10 rushes", .Rush, 10.0),
+        award(b"Hustle culture", "Trigger 100 rushes", .Rush, 100.0),
+        award(b"First check", "Catch a gold platelet", .Gold, 1.0),
+        award(b"Hot round", "Catch 10 platelets", .Gold, 10.0),
+        award(b"Dry powder", "Catch 50 platelets", .Gold, 50.0),
+        award(b"Read the docs", "Finish 5 studies", .Study, 5.0),
+        award(b"Research engineer", "Finish 25 studies", .Study, 25.0),
+        award(b"AGI confirmed", "Finish 50 studies", .Study, 50.0),
+        award(b"Founding employee", "File 5 orders", .Order, 5.0),
+        award(b"Chief of staff", "File 15 orders", .Order, 15.0),
+        award(b"Golden parachute", "File all 30 orders", .Order, 30.0),
+        award(b"ArXiv debut", "Publish a paper", .Paper, 1.0),
+        award(b"Citation ring", "Publish 3 papers", .Paper, 3.0),
+        award(b"Tenure unlocked", "Publish 10 papers", .Paper, 10.0),
+        award(b"Async work", "Earn 1K while away", .Away, 1.0e3),
+        award(b"Four-hour workweek", "Earn 1M while away", .Away, 1.0e6),
+        award(b"Customer interviews", "Chat with Dr. Clot 10 times", .Chat, 10.0),
+        award(b"Feature flag", "Find the lab's hidden switch", .Secret, 1.0),
+        award(b"Founder instincts", "Land 25 super bonks", .Super, 25.0),
+        award(b"Blitzscaling", "Buy 500 pieces of gear", .Units, 500.0),
+        award(b"Spinning up", "Win Spin Class", .Wins { id: 0 }, 1.0),
+        award(b"Large context", "Win Total Recall", .Wins { id: 1 }, 1.0),
+        award(b"Manual labeling", "Win Slide Sorter", .Wins { id: 2 }, 1.0),
+        award(b"Perfect timing", "Score 5 in Spin Class", .Perfect { id: 0 }, 5.0),
+        award(b"Total context window", "Score 5 in Total Recall", .Perfect { id: 1 }, 5.0),
+        award(b"Golden dataset", "Score 5 in Slide Sorter", .Perfect { id: 2 }, 5.0)
     ]
-    let names: Vec<str> = ["Tab tab tab", "LP meeting", "June and friends", "Series spin", "B positive",
-        "No surge zone", "Hive mind", "Rent controlled", "Compute landlord", "Off grid", "Platform engineer",
-        "Remote first", "Always next week", "Stellar margins", "Infinite TAM",
-        "Due diligence", "Overcaffeinated", "Ten good boys", "Drip campaign", "Breadwinner",
-        "Cloud provider", "Night manager", "Open pit", "Rush hour", "Ten of a kind",
-        "Next Tuesday", "High fifty", "Always sunny", "Cosmic inflation", "Backups of backups"]
+    let names: [[u8]; 30] = [b"Tab tab tab", b"LP meeting", b"June and friends", b"Series spin", b"B positive",
+        b"No surge zone", b"Hive mind", b"Rent controlled", b"Compute landlord", b"Off grid", b"Platform engineer",
+        b"Remote first", b"Always next week", b"Stellar margins", b"Infinite TAM",
+        b"Due diligence", b"Overcaffeinated", b"Ten good boys", b"Drip campaign", b"Breadwinner",
+        b"Cloud provider", b"Night manager", b"Open pit", b"Rush hour", b"Ten of a kind",
+        b"Next Tuesday", b"High fifty", b"Always sunny", b"Cosmic inflation", b"Backups of backups"]
     for i in 0..STATIONS {
-        let label = std.bytes.to_str_view(gear[i].name) ?? ""
-        list.push(award(std.text.to_bytes(names[i]), std.text.to_bytes("Buy 10x $label"), .Station { id: i }, 10.0))
+        let label = std.bytes.to_str(GEAR_TABLE[i].name) ?? ""
+        list.push(award(names[i], "Buy 10x $label", .Station { id: i }, 10.0))
     }
     list
 }
 
 fn check_goals(mut lab: Lab, badges: [Goal], p: Power) -> u64 {
-    lab.peak = hi(lab.peak, p.rate)
+    lab.peak = std.f64.max(lab.peak, p.rate)
     let fresh = MEDALS
-    for i in 0..badges.len {
+    for i in 0..badges.len() {
         if !lab.badges[i] && progress(lab, badges[i].metric) >= badges[i].target {
             lab.badges[i] = true
             if fresh == MEDALS { fresh = i }
@@ -182,7 +183,7 @@ fn check_goals(mut lab: Lab, badges: [Goal], p: Power) -> u64 {
 }
 
 fn claim(mut lab: Lab, jobs: [Goal]) -> f64 {
-    if lab.order >= jobs.len { return 0.0 }
+    if lab.order >= jobs.len() { return 0.0 }
     let job = jobs[lab.order]
     if progress(lab, job.metric) < job.target { return 0.0 }
     lab.order += 1
@@ -192,7 +193,7 @@ fn claim(mut lab: Lab, jobs: [Goal]) -> f64 {
 
 struct Hat { name: [u8], goal: [u8], open: bool }
 
-fn wardrobe(lab: Lab) -> [Hat; HATS] {
+fn wardrobe(lab: Lab) -> [Hat; 10] {
     [
         Hat { name: b"Bare metal", goal: b"No pockets either", open: true },
         Hat { name: b"Paper founder", goal: b"50 bonks", open: lab.taps >= 50 },

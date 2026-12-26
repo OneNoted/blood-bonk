@@ -1,0 +1,20 @@
+Package {
+    name: "client"
+    src: "."
+    entry: "client.start"
+    caps: []
+    deps: [Dep { name: "bonk", caps: [] }]
+    ffi: Ffi { symbols: [
+        "activate", "archive", "archive_limit", "arrive", "audio",
+        "audio_rate", "begin_action", "can_upload", "card_size", "cloud_result",
+        "controls", "copied", "describe", "draft", "flush",
+        "focus", "font_bytes", "font_count", "font_row", "font_size",
+        "font_weight", "frame", "hash", "height", "key",
+        "metadata", "name_slot", "name_value", "news",
+        "news_size", "pause_lab", "pixel_count", "pointer", "render",
+        "request", "restore", "retry", "save_bytes",
+        "save_result", "sending", "set_name", "start", "startup",
+        "state_bytes", "switch_lab", "switching", "transmit",
+        "uploaded", "wheel", "width", "writable",
+    ] }
+}

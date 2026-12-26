@@ -10,6 +10,8 @@ const BOARD_SIZE: i32 = 704
 const CARD_SIZE: i32 = 20
 const FACES: u32 = 16
 
+@repr(C)
+@derive(Copy)
 struct Identity {
     emblem: u32 = 0
     name: [u8;16] = [0;16]
@@ -23,7 +25,7 @@ fn valid_name(value: Identity) -> bool {
     if value.emblem>=FACES { return false }
     let letters = 0u64
     let gap = false
-    for i in 0..value.name.len {
+    for i in 0..value.name.len() {
         let c = value.name[i]
         if c==0 { gap = true; continue }
         if gap { return false }
@@ -34,16 +36,20 @@ fn valid_name(value: Identity) -> bool {
     value.name[0]==0 || letters>=2
 }
 
+@repr(C)
+@derive(Copy)
 struct Place {
     id: u32 = 0
     score: u32 = 0
     card: Identity = Identity {}
 }
 
+@repr(C)
 struct Table {
-    list: [Place; LEADERS] = [Place {}; LEADERS]
+    list: [Place; 8] = [Place {}; 8]
 }
 
+@repr(C)
 struct Board {
     day: u32 = 0
     event: u32 = 0
@@ -55,6 +61,7 @@ struct Board {
     drive: Table = Table {}
 }
 
+@repr(C)
 struct News {
     version: u32 = WIRE
     board: Board = Board {}
@@ -113,4 +120,11 @@ fn drive_boost(time: u32) -> bool {
     if which == 3 { return t >= 120 && t < 180 }
     if which == 4 { return t%30 < 6 }
     t >= 240
+}
+
+test "the browser and Worker can hold every wire record" {
+    assert std.mem.size_of<Identity>() == CARD_SIZE.to_u64()
+    assert std.mem.size_of<Board>() <= BOARD_SIZE.to_u64()
+    assert std.mem.size_of<News>() <= NEWS_SIZE.to_u64()
+    assert std.mem.size_of<Spot>() == 84
 }

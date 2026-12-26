@@ -26,7 +26,7 @@ fn draw(mut b: Lab) {
         assert v.y+v.h<=game.height(b.mobile)
         for j in 0..i { assert v.id!=list[j].id }
     }
-    assert b.pixels[1]<b.pixels.len.to_u32()
+    assert b.pixels[1]<b.pixels.len().to_u32()
 }
 
 fn step(mut b: Lab, seconds: f64) {
@@ -45,22 +45,15 @@ fn has(b: Lab, id: i32) -> bool { control(b,id).id!=0 }
 
 fn labelled(b: Lab, id: i32, word: [u8]) -> bool {
     let spot = control(b,id)
-    if spot.id==0 || word.len>spot.name.len { return false }
-    for i in 0..(spot.name.len-word.len+1) {
-        if spot.name[i]==0 { break }
-        let same = true
-        for j in 0..word.len {
-            if spot.name[i+j]!=word[j] { same = false; break }
-        }
-        if same { return true }
-    }
-    false
+    if spot.id == 0 { return false }
+    let end = std.bytes.find_byte(spot.name, 0, spot.name.len(), 0)
+    std.bytes.find(spot.name, 0, end, word) < end
 }
 
-fn click(mut b: Lab, ids: [i64]) {
-    for i in 0..ids.len {
-        assert has(b,ids[i].to_i32())
-        game.activate(mut b.state,ids[i].to_i32())
+fn click(mut b: Lab, ids: [i32]) {
+    for id in ids {
+        assert has(b,id)
+        game.activate(mut b.state,id)
         draw(mut b)
     }
 }
@@ -92,15 +85,14 @@ fn bonks(mut b: Lab, n: u64) {
 }
 
 fn backup(mut b: Lab) -> bonk.Record {
-    let file = bonk.Record {}
-    game.save(mut b.state,mut file,987654.0)
+    let file = game.snapshot(mut b.state,987654.0)
     assert bonk.valid(file)
     file
 }
 
 fn reload(mut b: Lab, file: bonk.Record, away: f64) {
     start(mut b)
-    assert game.load(mut b.state,file,987654.0+away,true,bonk.OriginalRecord {})
+    assert bonk.resume(mut b.state,file.clone(),987654.0+away,true)
     draw(mut b)
 }
 
@@ -109,7 +101,7 @@ fn speaker(mut b: Lab, blocks: u64) -> bool {
     for i in 0..blocks {
         let samples = [0.0f32;512]
         let active = game.audio(mut b.state,mut samples)
-        for j in 0..samples.len {
+        for j in 0..samples.len() {
             let v = samples[j].to_f64().abs()
             assert v<0.9
             if active && v>0.05 { loud = true }
@@ -117,12 +109,6 @@ fn speaker(mut b: Lab, blocks: u64) -> bool {
         }
     }
     loud
-}
-
-fn equal(a: [u8], b: [u8]) -> bool {
-    if a.len!=b.len { return false }
-    for i in 0..a.len { if a[i]!=b[i] { return false } }
-    true
 }
 
 fn income(b: Lab) -> f64 {
@@ -140,10 +126,9 @@ fn slides(b: Lab) -> u64 {
 }
 
 fn metrics(mut font: [u8]) {
-    for i in 0..(font.len/bonk.CELL.to_u64()) { font[i*bonk.CELL.to_u64()] = 45 }
+    for i in 0..(font.len()/bonk.CELL.to_u64()) { font[i*bonk.CELL.to_u64()] = 45 }
 }
 
-@export("migrated")
 fn migrated(mut pixels: [u32], mut font: [u8], file: bonk.Record, version: u32) {
     metrics(mut font)
     let b = Lab {pixels,font,mobile:false}

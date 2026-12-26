@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 
-const game = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(".build/pace.wasm"))).exports
+const game = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(".build/tools.wasm"))).exports
+game.__wasm_call_ctors()
 const ptr = game.blood_alloc(game.capacity() * 8, 8)
 const rates = process.argv.length > 2 ? process.argv.slice(2).map(Number) : [1, 5, 10]
 const fmt = x => x >= 10000 ? x.toExponential(2).replace("+", "") : +x.toFixed(2)

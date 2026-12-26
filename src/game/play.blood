@@ -10,7 +10,7 @@ fn tap(mut a: Session) {
         result.amount *= 11.0
         result.super = true
     }
-    if drinking(a,18) && a.lab.rush>0.0 { a.lab.rush = lo(120.0,a.lab.rush+0.2) }
+    if drinking(a,18) && a.lab.rush>0.0 { a.lab.rush = std.f64.min(120.0,a.lab.rush+0.2) }
     track_task(mut a,.Bonks,1)
     if result.rush { track_task(mut a,.Rush,1) }
     check_bus(mut a,0.075,true)
@@ -18,7 +18,7 @@ fn tap(mut a: Session) {
     a.hit_age = 0.0
     a.combo += 1
     if a.live.connected {
-        if a.live.pending == 0 { a.live.heartbeat = lo(a.live.heartbeat,a.age+0.45) }
+        if a.live.pending == 0 { a.live.heartbeat = std.f64.min(a.live.heartbeat,a.age+0.45) }
         if a.live.pending < 28 { a.live.pending += 1 }
     }
     pop(mut a,result.amount,result.super || result.rush)
@@ -37,7 +37,7 @@ fn catch_gold(mut a: Session) {
     track_task(mut a,.Gold,1)
     if a.lab.bonus==0 { track_task(mut a,.Rush,1) }
     pop(mut a,v,true)
-    let extra = match a.lab.bonus {
+    let extra: [u8] = match a.lab.bonus {
         0 => b"Rush extended!",
         1 => b"Double payment!",
         2 => b"Trials ready!",
@@ -61,7 +61,7 @@ fn order_ready(lab: Lab) -> bool {
 fn file_order(mut a: Session) {
     if !order_ready(a.lab) {
         change(mut a,.Archive)
-        a.sheet = minimum(ORDERS-1,a.lab.order)
+        a.sheet = std.num.min(ORDERS-1,a.lab.order)
         return
     }
     let n = a.lab.order
@@ -79,19 +79,19 @@ fn buy(mut a: Session, i: u64, project: bool) {
     let ok = false
     if project {
         if i >= STUDIES { return }
-        ok = investigate(mut a.lab,DATA,i)
-        if ok { speak(mut a,DATA.studies[i].text) }
+        ok = investigate(mut a.lab,i)
+        if ok { speak(mut a,STUDY_TABLE[i].text) }
     } else {
         if i >= STATIONS { return }
-        let count = purchase(mut a.lab,a.p,DATA,i,a.batch)
+        let count = purchase(mut a.lab,a.p,i,a.batch)
         ok = count > 0
         if ok {
             track_task(mut a,.Gear,count)
             if i==1 { track_task(mut a,.Leeches,count) }
-            speak(mut a,DATA.gear[i].response)
+            speak(mut a,GEAR_TABLE[i].response)
             let owned = a.lab.owned[i]
             if milestones(owned) > milestones(owned-count) {
-                let badge = joined(DATA.gear[i].name,b" output x")
+                let badge = joined(GEAR_TABLE[i].name,b" output x")
                 digits(mut badge,milestones(owned).to_u64())
                 alert(mut a,badge.bytes)
                 spray(mut a,194,160,MINT,24,1)
@@ -131,11 +131,11 @@ fn milestones_tick(mut a: Session) {
 }
 
 fn tick(mut a: Session, delta: f64) {
-    let dt = hi(0.0,delta)
+    let dt = std.f64.max(0.0,delta)
     a.age += dt
     a.box.now += dt
     advance_show(mut a,dt)
-    a.tokens = lo(3.0,a.tokens + dt*10.0)
+    a.tokens = std.f64.min(3.0,a.tokens + dt*10.0)
     a.hit_age += dt
     a.buy_age += dt
     a.scene_age += dt
@@ -145,7 +145,7 @@ fn tick(mut a: Session, delta: f64) {
     if dt>30.0 { a.held = 0 }
     if a.screen==.Floor && a.tab==0 && a.batch==1 && a.held>=GEAR && a.held<GEAR+STATIONS.to_i32() && a.hover==a.held && a.age>=a.repeat {
         let i = (a.held-GEAR).to_u64()
-        let cost = quote(a.lab,a.p,DATA,i,1)
+        let cost = quote(a.lab,a.p,i,1)
         if cost.amount>0 && a.lab.drops>=cost.cost { buy(mut a,i,false) }
         a.repeated = true
         a.repeat = a.age+0.12
@@ -155,13 +155,13 @@ fn tick(mut a: Session, delta: f64) {
             tap(mut a)
             a.repeat = a.age + 0.18
         }
-        if drinking(a,6) { a.lab.next_visit = lo(a.lab.next_visit,12.0) }
-        if visit(mut a.lab,lo(dt,1.0)) { sound(mut a,4) }
+        if drinking(a,6) { a.lab.next_visit = std.f64.min(a.lab.next_visit,12.0) }
+        if visit(mut a.lab,std.f64.min(dt,1.0)) { sound(mut a,4) }
     }
     if a.screen == .Playing {
         let last = (a.trial.age*100.0).to_u64()/80
-        a.trial.age += lo(dt,0.12)
-        a.trial.step += lo(dt,0.12)
+        a.trial.age += std.f64.min(dt,0.12)
+        a.trial.step += std.f64.min(dt,0.12)
         if a.trial.id == 1 {
             let frame = (a.trial.age*100.0).to_u64()/80
             if last != frame && frame > 0 && frame <= 5 { sound(mut a,10+a.trial.picks[frame-1].to_i32()) }

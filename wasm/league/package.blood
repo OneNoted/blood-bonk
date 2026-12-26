@@ -1,0 +1,13 @@
+Package {
+    name: "league"
+    src: "."
+    entry: "league.open"
+    caps: []
+    deps: [Dep { name: "bonk", caps: [] }]
+    ffi: Ffi { symbols: [
+        "announce", "archive_limit", "board_size", "card_size", "challenge_ms",
+        "lab_access", "news_size", "open_lab", "player_id", "profile_seed",
+        "profile_size", "receive_save", "rename_lab", "revision",
+        "session_seconds", "upgrade",
+    ] }
+}

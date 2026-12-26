@@ -14,7 +14,7 @@ struct Review {
     no_reply: [u8]
 }
 
-fn reviews() -> Vec<Review> {
+fn reviews() -> [Review; 10] {
     [
         Review {
             threshold: 25.0, title: b"What type is this?"
@@ -100,7 +100,7 @@ fn reviews() -> Vec<Review> {
 }
 
 fn awaiting(lab: Lab, mail: [Review]) -> u64 {
-    for k in 0..mail.len {
+    for k in 0..mail.len() {
         if mail[k].threshold <= lab.lifetime && lab.replies[k] == 0 { return k }
     }
     REVIEWS

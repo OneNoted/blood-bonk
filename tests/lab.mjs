@@ -7,6 +7,7 @@ export const league = new WebAssembly.Module(readFileSync(release + "/worker/wor
 
 export function memory(module) {
   const app = new WebAssembly.Instance(module).exports
+  app.__wasm_call_ctors()
   const guards = []
   const bytes = (at, size) => new Uint8Array(app.memory.buffer, at, size)
   function alloc(size) {
@@ -30,19 +31,24 @@ export function lab() {
   const raw = alloc(app.save_bytes())
   const text = alloc(app.archive_limit())
   app.start(state, canvas, app.pixel_count(), font, app.font_bytes(), 44, false)
-  function load(file) {
-    bytes(raw, app.save_bytes()).fill(0)
+  function archive(file) {
+    assert.ok(file.length <= app.save_bytes())
     bytes(raw, file.length).set(file)
-    return !!app.load(state, raw, 987654, true, raw)
+    return JSON.stringify([app.hash(raw, file.length), file.toString("base64")])
+  }
+  function load(file) {
+    const input = Buffer.from(archive(file))
+    bytes(text, input.length).set(input)
+    return !!app.restore(state, text, input.length, 987654, 2)
   }
   function save() {
-    const n = app.archive(state, raw, raw, app.save_bytes(), text, app.archive_limit(), 987654)
-    const data = Buffer.from(bytes(raw, app.save_bytes()))
-    const json = JSON.stringify([app.hash(raw, data.length), data.toString("base64")])
-    assert.equal(Buffer.from(bytes(text, n)).toString(), json)
+    const n = app.archive(state, 987654, text, app.archive_limit())
+    const data = Buffer.from(JSON.parse(Buffer.from(bytes(text, n)).toString())[1], "base64")
+    assert.equal(data.length, app.save_bytes())
+    assert.equal(Buffer.from(bytes(text, n)).toString(), archive(data))
     host.check()
     return data
   }
   const desc = () => Buffer.from(bytes(text, app.describe(state, text, 192))).toString()
-  return { ...host, state, raw, text, load, save, desc }
+  return { ...host, state, text, archive, load, save, desc }
 }

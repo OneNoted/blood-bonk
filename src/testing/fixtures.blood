@@ -1,6 +1,5 @@
 namespace examples
 
-@export("scenario")
 fn scenario(mut file: bonk.Record, index: u32) -> bool {
     let lab = bonk.Lab { taps: 6100, order: 29, papers: 8, citations: 61, unspent: 16, ward: index.to_u64()%8, visits: 20 }
     let many = index>=8
@@ -23,10 +22,10 @@ fn scenario(mut file: bonk.Record, index: u32) -> bool {
     let record = bonk.Record { lab, time:987654.0, dish:pets }
     if index>=16 {
         record.lab.hat = 5
-        record.experiments.slides = [true;bonk.SPECIES]
+        record.experiments.slides = [true; 20]
         record.experiments.tests = bonk.SPECIES
-        record.fountain.found = [true;bonk.RECIPES]
-        record.dish.found = [true;bonk.CREATURES]
+        record.fountain.found = [true; 20]
+        record.dish.found = [true; 32]
         record.lab.rush = 10.0
         record.fountain.timer = 12.0
         record.fountain.drink = 7

@@ -1,0 +1,116 @@
+namespace bonk
+
+struct FileCursor {
+    bytes: [u8]
+    writing: bool = false
+    at: u64 = 0
+    valid: bool = true
+}
+
+@deriver(bonk.derive_record_io, uses: [bonk.transfer_field, bonk.transfer_array])
+trait RecordIO {
+    fn visit(mut value: Self, mut cursor: FileCursor)
+}
+
+fn transfer_field<T: RecordIO>(mut value: T, mut cursor: FileCursor) {
+    let alignment = std.mem.align_of<T>()
+    let size = std.mem.size_of<T>()
+    let start = (cursor.at + alignment - 1) / alignment * alignment
+    if start + size > cursor.bytes.len() { cursor.valid = false; return }
+    cursor.at = start
+    RecordIO.visit(mut value, mut cursor)
+    cursor.at = start + size
+}
+
+fn transfer_array<T: RecordIO>(mut items: [T], mut cursor: FileCursor) {
+    for value in mut items { transfer_field(mut value, mut cursor) }
+}
+
+fn derive_record_io(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta.Refused } {
+    let single = std.meta.declared_use(s, "bonk.transfer_field")?
+    let many = std.meta.declared_use(s, "bonk.transfer_array")?
+    let b = std.meta.builder(s)
+    let record = std.meta.param(mut b, 0)
+    let cursor = std.meta.param(mut b, 1)
+    let steps: Vec<std.meta.Expr> = []
+    for field in s.fields() {
+        let place = std.meta.field_expr(mut b, record, field.name)
+        if s.types[field.ty.id] is .Array { elem, .. } {
+            steps.push(quote { $many::<$elem>(mut $place, mut $cursor) })
+        } else {
+            steps.push(quote { $single::<$(field.ty)>(mut $place, mut $cursor) })
+        }
+    }
+    let body = std.meta.block_stmts(mut b, steps)
+    std.meta.emit_one(b, "visit", .Default, body)
+}
+
+impl RecordIO for bool {
+    fn visit(mut value: bool, mut c: FileCursor) {
+        if c.writing { c.bytes[c.at] = if value { 1 } else { 0 } }
+        else {
+            let b = c.bytes[c.at]
+            if b > 1 { c.valid = false }
+            value = b == 1
+        }
+    }
+}
+
+impl RecordIO for u32 {
+    fn visit(mut value: u32, mut c: FileCursor) {
+        if c.writing { std.bytes.store_u32_le_slice(mut c.bytes, c.at, value) }
+        else { value = std.bytes.load_u32_le(c.bytes, c.at) }
+    }
+}
+
+impl RecordIO for u64 {
+    fn visit(mut value: u64, mut c: FileCursor) {
+        if c.writing { std.bytes.store_u64_le_slice(mut c.bytes, c.at, value) }
+        else { value = std.bytes.load_u64_le(c.bytes, c.at) }
+    }
+}
+
+impl RecordIO for f64 {
+    fn visit(mut value: f64, mut c: FileCursor) {
+        if c.writing { std.bytes.store_u64_le_slice(mut c.bytes, c.at, value.to_bits()) }
+        else { value = std.f64.from_bits(std.bytes.load_u64_le(c.bytes, c.at)) }
+    }
+}
+
+fn encode_record(mut file: Record, mut bytes: [u8]) -> bool {
+    if bytes.len() != SAVE_BYTES.to_u64() { return false }
+    std.slice.fill(mut bytes, 0u8)
+    let out = FileCursor { bytes, writing: true }
+    transfer_field(mut file, mut out)
+    out.valid
+}
+
+fn decode_record(mut bytes: [u8]) -> Option<Record> {
+    if bytes.len() != SAVE_BYTES.to_u64() || std.bytes.load_u32_le(bytes, 0) != MAGIC { return .None }
+    let version = std.bytes.load_u32_le(bytes, 4)
+    if version == 0 || version > SAVE_VERSION { return .None }
+    let reader = FileCursor { bytes }
+    let file = Record {}
+    if version < 4 { read_original(mut reader, mut file) }
+    else { transfer_field(mut file, mut reader) }
+    if !reader.valid { return .None }
+    .Some(file)
+}
+
+test "save fields round trip without reading or writing compiler padding" {
+    let bytes = [255u8; 8192]
+    let file = Record { time: 23.75 }
+    file.lab.taps = 10987
+    file.lab.studied[3] = true
+    file.experiments.slides[19] = true
+    assert encode_record(mut file, mut bytes)
+    assert bytes[787] == 0 && bytes[1133] == 0 && bytes[8191] == 0
+    bytes[1133] = 97
+    bytes[1134] = 108
+    bytes[1135] = 107
+    let .Some(other) = decode_record(mut bytes) else { assert false; return }
+    assert other.time == file.time && other.lab.taps == 10987
+    assert other.lab.studied[3] && other.experiments.slides[19]
+    bytes[624] = 2
+    assert decode_record(mut bytes) is .None
+}

@@ -35,10 +35,11 @@ const DAX_CARD: Picture = picture([
     "0999111aaaaaa0aaaa9999999aa0",
 ])
 
-fn dax_card(r: Canvas) -> Tile {
-    let v = texture(r,30,32)
+fn dax_card(mut r: Canvas) -> Tile {
+    let v = texture(mut r,30,32)
     let tones = [0x211c30u32,0x211c27,0x3e3037,0x72403c,0x98533d,0xbc7652,0xd99067,0xf1b388,0x98b5ff,0x38334a,0x262534]
-    decal(target(r,v),0,0,1,tones,DAX_CARD)
+    let sprite = target(mut r,v)
+    decal(mut sprite,0,0,1,tones,DAX_CARD)
     v
 }
 
@@ -76,18 +77,19 @@ const BEARD: Picture = picture([
     "..........0000000",
 ])
 
-fn duplicate(r: Canvas) -> Tile {
-    let v = texture(r,25,31)
+fn duplicate(mut r: Canvas) -> Tile {
+    let v = texture(mut r,25,31)
     let tones = [0x211c30u32,0x211c27,0x3e3037,0x693c39,0x995137,0xc57850,0xe29b6b,0xfac189,0xffedcd]
-    decal(target(r,v),0,0,1,tones,BEARD)
+    let sprite = target(mut r,v)
+    decal(mut sprite,0,0,1,tones,BEARD)
     v
 }
 
-fn blank_layer(r: Canvas, tile: Tile) -> Canvas {
-    let dst = target(r,tile)
+fn blank_layer(mut r: Canvas, tile: Tile) -> Canvas {
+    let dst = target(mut r,tile)
     let k = tile.base
     let end = k+tile.w*tile.h
-    while k<end { dst.p[k] = 0; k += 1 }
+    while k<end { dst.p[k.to_u64()] = 0; k += 1 }
     dst
 }
 
@@ -100,23 +102,23 @@ fn split_sound(mut a: Session) {
     }
 }
 
-fn flood(r: Canvas, mut a: Session, x: i32, y: i32) {
+fn flood(mut r: Canvas, mut a: Session, x: i32, y: i32) {
     let c = a.circus
     let end = c.left<=0.0
     if end && c.encore<2.8 { return }
     let t = time(a)
-    let dt = hi(0.0,a.age-a.split)
+    let dt = std.f64.max(0.0,a.age-a.split)
     let motion = a.prefs.motion
-    let level = minimum(3,c.moves)
+    let level = std.num.min(3,c.moves)
     let n = 5+level*5
     let count = if level<1 { 5 } else { n-5 }
-    let travel = if motion { lo(1.0,dt*4.0) } else { 1.0 }
-    let fly = if motion { hi(0.0,3.8-c.encore) } else { 1.0 }
-    let stage = blank_layer(r,a.art.stage)
+    let travel = if motion { std.f64.min(1.0,dt*4.0) } else { 1.0 }
+    let fly = if motion { std.f64.max(0.0,3.8-c.encore) } else { 1.0 }
+    let stage = blank_layer(mut r,a.art.stage)
     for k in 0..2 {
         let left = k==0
         let hit = if end { false } else {
-            zone(mut a,MATINEE+k.to_i32(),x+if left { 0 } else { 256 },y,104,188,if left { b"Split heads on the left" } else { b"Split heads on the right" })
+            zone(mut a,MATINEE+k.to_i32(),x+if left { 0 } else { 256 },y,104,188,if left { "Split heads on the left" } else { "Split heads on the right" })
         }
         let sign = if left { -1 } else { 1 }
         for j in 0..n {
@@ -139,11 +141,11 @@ fn flood(r: Canvas, mut a: Session, x: i32, y: i32) {
                 px += sign*rounded((1.0-scale)*45.0)
                 py += rounded((1.0-scale)*26.0)
             }
-            put(stage,a.art.head,px-w/2,py-h/2,w,h)
+            put(mut stage,a.art.head,px-w/2,py-h/2,w,h)
             if w>24 && (t*1.5+phase)%3.5<0.44 {
-                glint(stage,px-w/4,py-h/3,5,WHITE)
+                glint(mut stage,px-w/4,py-h/3,5,WHITE)
             }
         }
     }
-    put(r,a.art.stage,x,y,360,188)
+    put(mut r,a.art.stage,x,y,360,188)
 }

@@ -1,0 +1,36 @@
+namespace tools
+
+@export("migrated")
+fn migrated(mut pixels: [u32], mut font: [u8], file: bonk.Record, version: u32) {
+    examples.migrated(mut pixels, mut font, file, version)
+}
+
+@export("scenario")
+fn scenario(mut file: bonk.Record, index: u32) -> bool {
+    examples.scenario(mut file, index)
+}
+
+@export("play")
+fn play(mut pixels: [u32], mut font: [u8], mobile: bool, test_id: i32, mut result: bonk.Record) {
+    examples.play(mut pixels, mut font, mobile, test_id, mut result)
+}
+
+@export("capacity")
+fn capacity() -> u32 {
+    bonk.capacity()
+}
+
+@export("columns")
+fn columns() -> u32 {
+    bonk.columns()
+}
+
+@export("simulate")
+fn simulate(mut table: [f64], clicks: u32) -> u32 {
+    bonk.simulate(mut table, clicks)
+}
+
+@export("poster")
+fn poster(mut p: [u32], frame: i32) {
+    cover.poster(mut p, frame)
+}

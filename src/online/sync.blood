@@ -1,7 +1,7 @@
 namespace bonk
 
+@repr(C)
 struct Sync {
-    incoming: Receipt = Receipt {}
     revision: u32 = 0
     written: u32 = 0
     synced: u32 = 0
@@ -24,7 +24,8 @@ struct Sync {
     delay: f64 = 1000.0
 }
 
-copy enum Arrival { Accept, Restore, Review }
+@derive(Copy, Eq)
+enum Arrival { Accept, Restore, Review }
 
 fn reconcile(s: Sync, same: bool, revision: u32, receipt: Receipt) -> Arrival {
     if receipt.size==0 { return .Accept }
@@ -46,20 +47,20 @@ fn remember(mut a: Session, revision: u32, sum: u32, present: bool) {
     a.cloud.status = if present { 2u32 } else { 0u32 }
 }
 
-fn compare(mut a: Session, other: Record, revision: u32) {
-    a.sync.other = other
+fn compare(mut a: Session, move other: Record, revision: u32) {
     a.sync.remote_revision = revision
     a.cloud.other_bonks = other.lab.taps
     a.cloud.other_total = other.lab.lifetime
     a.cloud.other_papers = other.lab.papers
     a.cloud.other_time = other.time
+    a.sync.other = other
     a.cloud.status = 4
     a.cloud.busy = false
     change(mut a,.Conflict)
 }
 
-fn adopt_snapshot(mut a: Session, file: Record, revision: u32, time: f64) -> bool {
-    if !resume(mut a,file,time,true) { return false }
+fn adopt_snapshot(mut a: Session, move file: Record, revision: u32, time: f64) -> bool {
+    if !resume(mut a,move file,time,true) { return false }
     a.sync.touched = true
     a.sync.locked = false
     a.sync.recovered = false

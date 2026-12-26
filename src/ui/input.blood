@@ -11,7 +11,7 @@ fn show_tab(mut a: Session, tab: u64) {
     a.held = 0
     a.tab = tab
     a.page = if tab == 0 { a.gear_page } else if tab == 1 { a.study_page } else { 0 }
-    a.page = minimum(a.page,pages(a)-1)
+    a.page = std.num.min(a.page,pages(a)-1)
     a.focus = 0
 }
 
@@ -22,10 +22,10 @@ fn change_page(mut a: Session, forward: bool) {
         a.page2 = turn(a.page2,(q.size+4)/5,forward)
     }
     else if a.screen == .Medals { a.page2 = turn(a.page2,(MEDALS+5)/6,forward) }
-    else if a.screen == .Archive { a.sheet = turn(a.sheet,minimum(a.lab.order+1,ORDERS),forward) }
+    else if a.screen == .Archive { a.sheet = turn(a.sheet,std.num.min(a.lab.order+1,ORDERS),forward) }
     else if a.screen == .Projects && a.sub!=0 { a.sheet = turn(a.sheet,STUDIES,forward); a.page2 = a.sheet/5 }
     else if a.screen == .Projects { a.page2 = turn(a.page2,(STUDIES+4)/5,forward) }
-    else if a.screen == .Instructions { a.sheet = turn(a.sheet,LESSONS.len,forward) }
+    else if a.screen == .Instructions { a.sheet = turn(a.sheet,LESSONS.len(),forward) }
     else if a.screen == .Publish { a.sheet = turn(a.sheet,WARDS,forward) }
     else if a.screen == .Closet { a.sheet = turn(a.sheet,HATS,forward) }
     a.focus = 0
@@ -40,7 +40,7 @@ fn read_mail(mut a: Session) {
 
 fn open_publish(mut a: Session) {
     change(mut a,.Publish)
-    a.sheet = minimum(WARDS-1,a.lab.papers+1)
+    a.sheet = std.num.min(WARDS-1,a.lab.papers+1)
 }
 
 fn close(mut a: Session) {
@@ -195,7 +195,7 @@ fn action(mut a: Session, id: i32) {
     if id == CLOSE || id == CANCEL { close(mut a); return }
     if id>=SHELF && id<SHELF+20 && a.screen==.Floor {
         a.held = 0
-        a.page = minimum((id-SHELF).to_u64(),pages(a)-1)
+        a.page = std.num.min((id-SHELF).to_u64(),pages(a)-1)
         a.focus = 0
         return
     }
@@ -223,11 +223,11 @@ fn action(mut a: Session, id: i32) {
     if a.screen==.Equipment && id==GEAR+a.sheet.to_i32() { buy(mut a,a.sheet,false); return }
     if id==FIND_ORDER { follow_order(mut a); return }
     if id==FIND_GEAR && a.screen==.Projects && a.sub!=0 && a.sheet<STUDIES {
-        let gear = DATA.studies[a.sheet].station
+        let gear = STUDY_TABLE[a.sheet].station
         if gear>=0 { find_station(mut a,gear.to_u64()) }
         return
     }
-    if id == ORDER_LOG { change(mut a,.Archive); a.sheet = minimum(a.lab.order,ORDERS-1); return }
+    if id == ORDER_LOG { change(mut a,.Archive); a.sheet = std.num.min(a.lab.order,ORDERS-1); return }
     if id == RESEARCH_LOG { change(mut a,.Projects); return }
     if a.screen == .Projects {
         if id==ALL_PROJECTS { a.sub = 0; return }
@@ -281,13 +281,13 @@ fn action(mut a: Session, id: i32) {
                 track_task(mut a,.Valve,1)
                 a.lab.secrets += 1
                 if a.lab.secrets == 1 {
-                    earn(mut a.lab,hi(16.0,a.p.rate*8.0))
+                    earn(mut a.lab,std.f64.max(16.0,a.p.rate*8.0))
                     speak(mut a,b"You've found the emergency ketchup. Don't ask why it's connected to the blood bag.")
                     spray(mut a,314,213,RED,17,0)
                 } else { speak(mut a,b"The emergency has been adequately ketchuped. Step away from the valve.") }
             } else {
                 track_task(mut a,.Pulse,1)
-                speak(mut a,if a.lab.rush>0.0 { b"That's not a heartbeat. That's the bass line." } else { b"His pulse is perfect. Which is very good for someone without a heart." })
+                speak(mut a,if a.lab.rush>0.0 { "That's not a heartbeat. That's the bass line." } else { "His pulse is perfect. Which is very good for someone without a heart." })
                 sound(mut a,7)
             }
             if a.portrait && a.screen!=.Inbox { a.unread_line = false; change(mut a,.Filed) }

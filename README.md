@@ -45,13 +45,13 @@ Your first investor, Keith, offers a pint of runway for 7% of all future blood. 
 
 [GitHub’s blood test](https://api.github.com/repos/OneNoted/blood-bonk/languages) came back **JavaScript**. We’ve asked for a second opinion.
 
-The language bar skips `.blood` files. The [game](src/game), [pixel art](src/art), [UI](src/ui), [multiplayer rules](src/online) and [gameplay tests](src/testing) are all written in [Blood](https://github.com/anomalyco/blood). [Transfusion](https://github.com/AfkaraLP/transfusion) compiles them to WebAssembly. JavaScript connects the modules to the browser and Cloudflare.
+The language bar skips `.blood` files. The [game](src/game), [pixel art](src/art), [UI](src/ui), [multiplayer rules](wasm/league) and [gameplay tests](src/testing) are all written in [Blood](https://github.com/anomalyco/blood). The official Blood compiler builds the game and the leaderboard as separate WebAssembly modules. JavaScript connects the modules to the browser and Cloudflare.
 
 Even [the picture at the top](src/art/cover.blood) is written in Blood.
 
 ## Run your own lab
 
-Bring Git and [mise](https://mise.jdx.dev/). We’ll supply the blood.
+Bring Git, [mise](https://mise.jdx.dev/), the latest [Blood](https://github.com/anomalyco/blood#get-started), Clang and [LLVM’s linker](https://lld.llvm.org/WebAssembly.html) (`wasm-ld`). We’ll supply the leeches.
 
 ```sh
 git clone https://github.com/OneNoted/blood-bonk.git
@@ -61,4 +61,4 @@ mise install
 mise run dev
 ```
 
-Open [localhost:8787](http://localhost:8787/). The first build compiles Transfusion from source. Local play works without a Cloudflare account.
+Open [localhost:8787](http://localhost:8787/). Local play works without a Cloudflare account.

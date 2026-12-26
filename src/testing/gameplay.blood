@@ -45,10 +45,10 @@ fn compose(mut b: Lab) {
 }
 
 fn inventory(mut b: Lab) {
-    let stock = [bonk.Spot {};bonk.STATIONS]
-    let pages = if b.mobile { 8 } else { 6 }
+    let stock = [bonk.Spot {}; 30]
+    let pages: u64 = if b.mobile { 8 } else { 6 }
     for i in 0..pages {
-        let page: i64 = 500+i.to_i64()
+        let page = 500+i.to_i32()
         click(mut b,[page])
         for j in 0..bonk.STATIONS {
             let item = control(b,30+j.to_i32())
@@ -60,7 +60,7 @@ fn inventory(mut b: Lab) {
     }
     for i in 0..bonk.STATIONS {
         assert stock[i].id!=0
-        for j in 0..i { assert !equal(stock[i].name,stock[j].name) }
+        for j in 0..i { assert !std.slice.eq(stock[i].name, stock[j].name) }
     }
     click(mut b,[14])
     assert has(b,30) && has(b,45)
@@ -181,7 +181,6 @@ fn chat(mut b: Lab) {
     assert has(b,1) && labelled(b,3,b"Talk to Dr. Clot")
 }
 
-@export("play")
 fn play(mut pixels: [u32], mut font: [u8], mobile: bool, test_id: i32, mut result: bonk.Record) {
     metrics(mut font)
     let b = Lab {pixels,font,mobile}

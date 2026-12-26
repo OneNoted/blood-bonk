@@ -57,7 +57,7 @@ fn stations_hint(id: u64, p: Power, lab: Lab) -> Label {
         digits(mut v,n)
         add(mut v,b" to double output. ")
     }
-    add(mut v,DATA.gear[id].text)
+    add(mut v,GEAR_TABLE[id].text)
     v
 }
 

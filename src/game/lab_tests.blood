@@ -2,54 +2,51 @@ namespace bonk
 
 test "catalogue and a first purchase" {
     let lab = Lab {}
-    let data = catalog()
-    assert data.gear.len() == STATIONS
-    assert data.studies.len() == STUDIES
-    assert pending(lab, data).n == GLOBALS
-    let p = output(lab, data)
+    assert GEAR_TABLE.len() == STATIONS
+    assert STUDY_TABLE.len() == STUDIES
+    assert pending(lab).n == GLOBALS
+    let p = output(lab)
     assert p.tap == 1.0 && p.rate == 0.0
-    assert purchase(mut lab, p, data, 0, 1) == 0
+    assert purchase(mut lab, p, 0, 1) == 0
     for i in 0..12 { let _ = bonk(mut lab, p) }
-    assert purchase(mut lab, p, data, 0, 1) == 1
+    assert purchase(mut lab, p, 0, 1) == 1
     assert lab.drops == 0.0 && lab.lifetime == 12.0 && lab.delivered[0] == 1
-    let upgraded = output(lab, data)
+    let upgraded = output(lab)
     assert upgraded.rate == 0.3
     advance(mut lab, upgraded, 40.0)
     assert lab.drops == 12.0
-    assert quote(lab, upgraded, data, 0, 1).cost == 14.0
+    assert quote(lab, upgraded, 0, 1).cost == 14.0
 }
 
 test "bulk and max spend the same as singles" {
-    let data = catalog()
     let lab = Lab {}
-    let p = output(lab, data)
+    let p = output(lab)
     earn(mut lab, 500.0)
     let other = lab.clone()
-    assert purchase(mut lab, p, data, 0, 10) == 10
-    for i in 0..10 { assert purchase(mut other, p, data, 0, 1) == 1 }
+    assert purchase(mut lab, p, 0, 10) == 10
+    for i in 0..10 { assert purchase(mut other, p, 0, 1) == 1 }
     assert lab.drops == other.drops
-    assert purchase(mut lab, p, data, 0, 0) > 0
-    assert purchase(mut lab, p, data, 0, 0) == 0
+    assert purchase(mut lab, p, 0, 0) > 0
+    assert purchase(mut lab, p, 0, 0) == 0
     assert lab.drops >= 0.0
-    assert !investigate(mut lab, data, STUDIES)
-    assert purchase(mut lab, p, data, STATIONS, 1) == 0
+    assert !investigate(mut lab, STUDIES)
+    assert purchase(mut lab, p, STATIONS, 1) == 0
 }
 
 test "research needs samples and enough equipment" {
-    let data = catalog()
     let lab = Lab {}
-    let p = output(lab, data)
+    let p = output(lab)
     earn(mut lab, 100000.0)
-    assert !investigate(mut lab, data, GLOBALS)
-    assert purchase(mut lab, p, data, 0, 5) == 5
-    assert pending(lab, data).ids[1] == GLOBALS
-    assert investigate(mut lab, data, GLOBALS)
-    assert !investigate(mut lab, data, GLOBALS)
-    assert (output(lab, data).rate - 4.5).abs() < 0.001
-    assert investigate(mut lab, data, 0)
-    assert output(lab, data).tap == 2.0
-    assert purchase(mut lab, p, data, 0, 5) == 5
-    assert (output(lab, data).rate - 18.0).abs() < 0.001
+    assert !investigate(mut lab, GLOBALS)
+    assert purchase(mut lab, p, 0, 5) == 5
+    assert pending(lab).ids[1] == GLOBALS
+    assert investigate(mut lab, GLOBALS)
+    assert !investigate(mut lab, GLOBALS)
+    assert (output(lab).rate - 4.5).abs() < 0.001
+    assert investigate(mut lab, 0)
+    assert output(lab).tap == 2.0
+    assert purchase(mut lab, p, 0, 5) == 5
+    assert (output(lab).rate - 18.0).abs() < 0.001
 }
 
 test "blood rush integrates only its remaining time" {
@@ -78,7 +75,7 @@ test "the publication board cannot spend future citations" {
     assert lab.order == 5 && lab.taps == 100
     assert grant(mut lab, 0) && !grant(mut lab, 1)
     assert lab.citations == 1 && lab.unspent == 0
-    assert output(lab, catalog()).tap > 1.8
+    assert output(lab).tap > 1.8
 }
 
 test "gold visitor only pays once" {
@@ -89,16 +86,15 @@ test "gold visitor only pays once" {
     assert lab.visits == 1
 }
 
-test "Hex spring carries velocity across a bonk" {
-    let s = ui.motion.Spring { duration: 0.23, bounce: 0.55 }
-    let pose = ui.motion.sample(s, 1.0, 0.0, 0.0, 0.04)
+test "The spring carries velocity across a bonk" {
+    let s = motion.Spring { duration: 0.23, bounce: 0.55 }
+    let pose = motion.sample(s, 1.0, 0.0, 0.0, 0.04)
     assert pose.x > 0.0 && pose.x < 1.0 && pose.v < 0.0
 }
 
 test "the order book and medal case cover the whole shift" {
-    let data = catalog()
-    let jobs = orders()
-    let badges = achievements(data.gear)
+    let jobs = JOBS
+    let badges = BADGES
     assert jobs.len() == ORDERS
     assert badges.len() == MEDALS
     let lab = Lab {}

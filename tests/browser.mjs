@@ -215,7 +215,8 @@ async function accounts(p, other) {
   assert.equal((await meta()).id, original)
   assert.equal(await name.inputValue(), label)
   await click(12)
-  if (await button(150).count()) await click(12)
+  await button(150).waitFor()
+  await click(12)
   await button(1).waitFor()
   console.log("Passkey registration, guest switch and sign-in restore the original player")
 }

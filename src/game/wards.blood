@@ -13,7 +13,7 @@ struct Ward {
     dark: u32
 }
 
-const RESIDENCY: [Ward; WARDS] = [
+const RESIDENCY: [Ward; 8] = [
     Ward {
         title: b"SF garage", task: b"Earn 1B this shift", goal: PAPER_GOAL
         rule: b"One garage, one blood drop, nine pitch decks. Standard lab rules."

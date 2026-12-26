@@ -1,22 +1,15 @@
 [tools]
 node = "26.13.1"
-rust = "1.96.1"
 
 [tasks.compiler]
-description = "Build the pinned Transfusion compiler"
+description = "Prepare Blood and fetch the locked packages"
 hide = true
 run = '''
 set -eu
-rev=543fb88ec255ab785ac9098b5693c81f5394a580
-compiler=".build/bloodc-$rev"
-if [ ! -x "$compiler" ]; then
-  git init -q .build/transfusion
-  git -C .build/transfusion fetch -q --depth=1 https://github.com/AfkaraLP/transfusion "$rev"
-  git -C .build/transfusion checkout -q --detach FETCH_HEAD
-  TRANSFUSION_RUNTIME=0 cargo build --locked --release --jobs 2 --manifest-path .build/transfusion/Cargo.toml
-  cp .build/transfusion/target/release/transfusion "$compiler"
-fi
-ln -sfn "bloodc-$rev" .build/bloodc
+mkdir -p .build
+blood --version > .build/blood-version
+cat .build/blood-version
+blood pkg fetch
 '''
 
 [tasks.deps]
@@ -52,13 +45,13 @@ trap 'rm -rf "$bundle"' EXIT
 public="$bundle/public"
 server="$bundle/worker"
 mkdir -p "$public" "$server"
-.build/bloodc build game.start --target wasm32-unknown-unknown -o "$public/game.wasm"
-.build/bloodc build league.open --target wasm32-unknown-unknown -o "$server/world.wasm"
+blood build client.start --frozen --target wasm32 --emit cdylib --lto full --opt z -o "$public/game.wasm"
+blood build league.open --frozen --target wasm32 --emit cdylib --lto full --opt s -o "$server/world.wasm"
 node -e 'for (const path of process.argv.slice(1)) new WebAssembly.Module(require("node:fs").readFileSync(path))' "$public/game.wasm" "$server/world.wasm"
 cp web/* "$public/"
 cp worker/*.js "$server/"
 cp node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2 "$public/nunito.woff2"
-cat src/hex/LICENSE .build/transfusion/LICENSE node_modules/@fontsource-variable/nunito/LICENSE > "$public/licenses.txt"
+cat assets/licenses/* node_modules/@fontsource-variable/nunito/LICENSE > "$public/licenses.txt"
 rm -rf dist/release
 mv "$bundle" dist/release
 '''
@@ -71,7 +64,16 @@ run = 'node_modules/.bin/wrangler dev --local --infer-origin-from-routes=false -
 [tasks.check]
 description = "Type check Blood and run native tests"
 depends = ["compiler"]
-run = [".build/bloodc check", ".build/bloodc test"]
+run = ["blood check --frozen", "blood test --frozen"]
+
+[tasks.tools]
+description = "Compile the test, pacing and artwork entry points"
+hide = true
+depends = ["compiler"]
+run = [
+  "mkdir -p .build",
+  "blood build tools.scenario --frozen --target wasm32 --emit cdylib --opt s -o .build/tools.wasm"
+]
 
 [tasks.release]
 description = "Build and test the release used by Thermite"
@@ -79,11 +81,8 @@ depends = ["test"]
 
 [tasks.test]
 description = "Test native Blood, WebAssembly and save compatibility"
-depends = ["check", "build"]
-run = [
-  ".build/bloodc build examples.scenario --target wasm32-unknown-unknown -o .build/fixture.wasm",
-  "node --test tests/*.test.mjs"
-]
+depends = ["check", "build", "tools"]
+run = "node --test --test-concurrency=1 tests/*.test.mjs"
 
 [tasks.e2e]
 description = "Test multiplayer, cloud saves and passkeys in two Chromium labs"
@@ -97,19 +96,13 @@ run = "node tests/live.mjs"
 
 [tasks.cover]
 description = "Render the project artwork from Blood"
-depends = ["compiler"]
-run = [
-  ".build/bloodc build cover.poster --target wasm32-unknown-unknown -o .build/cover.wasm",
-  "node scripts/cover.mjs"
-]
+depends = ["tools"]
+run = "node scripts/cover.mjs"
 
 [tasks.balance]
 description = "Simulate a shift at different click rates"
-depends = ["compiler"]
-run = [
-  ".build/bloodc build bonk.simulate --target wasm32-unknown-unknown -o .build/pace.wasm",
-  "node tests/balance.mjs"
-]
+depends = ["tools"]
+run = "node tests/balance.mjs"
 
 [tasks.plan]
 description = "Preview the Cloudflare deployment"

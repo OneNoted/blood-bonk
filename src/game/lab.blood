@@ -1,5 +1,7 @@
 namespace bonk
 
+@repr(C)
+@derive(RecordIO)
 struct Lab {
     drops: f64 = 0.0
     run: f64 = 0.0
@@ -18,28 +20,28 @@ struct Lab {
     bonus: u64 = 0
     rng: u32 = 8950241
     demos: u32 = 0
-    owned: [u64; STATIONS] = [0u64; STATIONS]
-    delivered: [u64; STATIONS] = [0u64; STATIONS]
-    studied: [bool; STUDIES] = [false; STUDIES]
+    owned: [u64; 30] = [0u64; 30]
+    delivered: [u64; 30] = [0u64; 30]
+    studied: [bool; 80] = [false; 80]
     studies: u64 = 0
-    badges: [bool; MEDALS] = [false; MEDALS]
+    badges: [bool; 75] = [false; 75]
     order: u64 = 0
-    games: [u64; TRIALS] = [0u64; TRIALS]
-    best: [u64; TRIALS] = [0u64; TRIALS]
-    rest: [f64; TRIALS] = [0.0; TRIALS]
+    games: [u64; 3] = [0u64; 3]
+    best: [u64; 3] = [0u64; 3]
+    rest: [f64; 3] = [0.0; 3]
     papers: u64 = 0
     citations: u64 = 0
     unspent: u64 = 0
-    grants: [u64; PERKS] = [0u64; PERKS]
+    grants: [u64; 6] = [0u64; 6]
     hat: u64 = 0
-    replies: [u64; REVIEWS] = [0u64; REVIEWS]
+    replies: [u64; 10] = [0u64; 10]
     chats: u64 = 0
     secrets: u64 = 0
     ward: u64 = 0
-    cleared: [bool; WARDS] = [false; WARDS]
+    cleared: [bool; 8] = [false; 8]
     shift_gold: u64 = 0
     shift_rushes: u64 = 0
-    shift_games: [bool; TRIALS] = [false; TRIALS]
+    shift_games: [bool; 3] = [false; 3]
     event_id: u32 = 0
     event_tier: u32 = 0
     drives: u64 = 0
@@ -48,23 +50,13 @@ struct Lab {
     last_day: u64 = 0
 }
 
-struct Catalog {
-    gear: [Station; STATIONS]
-    studies: [Study; STUDIES]
-}
-
-fn catalog() -> Catalog {
-    let gear = stations()
-    let studies = research(gear)
-    Catalog { gear, studies }
-}
-
+@repr(C)
 struct Power {
     arcade: f64 = 1.0
     gold: f64 = 1.0
     tap: f64 = 1.0
     rate: f64 = 0.0
-    each: [f64; STATIONS] = [0.0; STATIONS]
+    each: [f64; 30] = [0.0; 30]
     discount: f64 = 1.0
     rush_length: f64 = 10.0
     rush_factor: f64 = 3.0
@@ -73,20 +65,16 @@ struct Power {
     away_factor: f64 = 0.5
 }
 
-fn minimum(a: u64, b: u64) -> u64 { if a < b { a } else { b } }
-fn maximum(a: u64, b: u64) -> u64 { if a > b { a } else { b } }
-fn lo(a: f64, b: f64) -> f64 { if a < b { a } else { b } }
-fn hi(a: f64, b: f64) -> f64 { if a > b { a } else { b } }
 
 fn sum(values: [u64]) -> u64 {
     let n: u64 = 0
-    for i in 0..values.len { n += values[i] }
+    for value in values { n += value }
     n
 }
 
 fn count(values: [bool]) -> u64 {
     let n: u64 = 0
-    for i in 0..values.len { if values[i] { n += 1 } }
+    for value in values { if value { n += 1 } }
     n
 }
 
@@ -116,7 +104,7 @@ fn next_milestone(n: u64) -> u64 {
     0
 }
 
-fn output(lab: Lab, data: Catalog) -> Power {
+fn output(lab: Lab) -> Power {
     let p = Power {}
     let s = lab.studied
     let g = lab.grants
@@ -138,7 +126,7 @@ fn output(lab: Lab, data: Catalog) -> Power {
     if picks[0] == 1 { factory *= 1.20 }
     if picks[7] == 1 { factory *= 1.35 }
     for i in 0..STATIONS {
-        let v = data.gear[i].rate * factory * milestones(lab.owned[i])
+        let v = GEAR_TABLE[i].rate * factory * milestones(lab.owned[i])
         if lab.ward == 2 && i == 1 { v *= 30.0 }
         if lab.ward == 7 && lab.owned[i] >= 25 { v *= 2.0 }
         if s[GLOBALS + i] { v *= 3.0 }
@@ -157,7 +145,7 @@ fn output(lab: Lab, data: Catalog) -> Power {
     let touch = 1.0 + g[0].to_f64() * 0.50
     if s[0] { touch *= 2.0 }
     if s[1] { touch *= 3.0 }
-    let share = 0.0
+    let share: f64 = 0.0
     if s[3] { share += 0.01 }
     if s[8] { share += 0.02 }
     if s[13] { share += 0.02 }
@@ -222,12 +210,12 @@ fn bonk(mut lab: Lab, p: Power) -> Hit {
 
 struct Quote { amount: u64 = 0, cost: f64 = 0.0 }
 
-fn quote(lab: Lab, p: Power, data: Catalog, i: u64, batch: u64) -> Quote {
+fn quote(lab: Lab, p: Power, i: u64, batch: u64) -> Quote {
     let q = Quote {}
     if i >= STATIONS || lab.owned[i] >= 500 { return q }
     let available = 500 - lab.owned[i]
-    let limit = if batch == 0 { available } else { minimum(batch, available) }
-    let price = data.gear[i].price * p.discount * 1.15.pow(lab.owned[i].to_f64())
+    let limit = if batch == 0 { available } else { std.num.min(batch, available) }
+    let price = GEAR_TABLE[i].price * p.discount * 1.15f64.pow(lab.owned[i].to_f64())
     while q.amount < limit {
         let next = q.cost + price.ceil()
         if batch == 0 && next > lab.drops && q.amount != 0 { break }
@@ -238,8 +226,8 @@ fn quote(lab: Lab, p: Power, data: Catalog, i: u64, batch: u64) -> Quote {
     q
 }
 
-fn purchase(mut lab: Lab, p: Power, data: Catalog, i: u64, batch: u64) -> u64 {
-    let q = quote(lab, p, data, i, batch)
+fn purchase(mut lab: Lab, p: Power, i: u64, batch: u64) -> u64 {
+    let q = quote(lab, p, i, batch)
     if q.amount == 0 || q.cost > lab.drops { return 0 }
     lab.drops -= q.cost
     lab.owned[i] += q.amount
@@ -252,9 +240,9 @@ fn unlocked(lab: Lab, item: Study) -> bool {
     lab.owned[item.station.to_u64()] >= item.goal
 }
 
-fn investigate(mut lab: Lab, data: Catalog, i: u64) -> bool {
+fn investigate(mut lab: Lab, i: u64) -> bool {
     if i >= STUDIES || lab.studied[i] { return false }
-    let item = data.studies[i]
+    let item = STUDY_TABLE[i]
     if lab.drops < item.cost || !unlocked(lab, item) { return false }
     lab.studied[i] = true
     lab.studies += 1
@@ -262,14 +250,15 @@ fn investigate(mut lab: Lab, data: Catalog, i: u64) -> bool {
     true
 }
 
-struct Queue { ids: [u64; STUDIES] = [0; STUDIES], n: u64 = 0 }
+@repr(C)
+struct Queue { ids: [u64; 80] = [0; 80], n: u64 = 0 }
 
-fn pending(lab: Lab, data: Catalog) -> Queue {
+fn pending(lab: Lab) -> Queue {
     let todo = Queue {}
     for i in 0..STUDIES {
-        if lab.studied[i] || !unlocked(lab, data.studies[i]) { continue }
+        if lab.studied[i] || !unlocked(lab, STUDY_TABLE[i]) { continue }
         let spot = todo.n
-        while spot > 0 && data.studies[todo.ids[spot-1]].cost > data.studies[i].cost {
+        while spot > 0 && STUDY_TABLE[todo.ids[spot-1]].cost > STUDY_TABLE[i].cost {
             todo.ids[spot] = todo.ids[spot - 1]
             spot -= 1
         }
@@ -282,15 +271,15 @@ fn pending(lab: Lab, data: Catalog) -> Queue {
 fn advance(mut lab: Lab, p: Power, seconds: f64) {
     if seconds <= 0.0 { return }
     lab.playtime += seconds
-    let boosted = lo(seconds, lab.rush)
+    let boosted = std.f64.min(seconds, lab.rush)
     earn(mut lab, p.rate * (seconds + boosted * (p.rush_factor - 1.0)))
     lab.rush -= boosted
-    for i in 0..TRIALS { lab.rest[i] = hi(0.0, lab.rest[i] - seconds) }
+    for rest in mut lab.rest { rest = std.f64.max(0.0, rest - seconds) }
 }
 
 fn visit(mut lab: Lab, seconds: f64) -> bool {
     if lab.visitor > 0.0 {
-        lab.visitor = hi(0.0, lab.visitor - seconds)
+        lab.visitor = std.f64.max(0.0, lab.visitor - seconds)
         return false
     }
     if lab.taps == 0 { return false }
@@ -309,7 +298,7 @@ fn gold(mut lab: Lab, p: Power) -> f64 {
     lab.visitor = 0.0
     lab.visits += 1
     lab.shift_gold += 1
-    let value = p.gold*hi(16.0 * p.tap, 20.0 * p.rate)
+    let value = p.gold*std.f64.max(16.0 * p.tap, 20.0 * p.rate)
     if lab.bonus == 0 {
         lab.rush += p.rush_length
         lab.rushes += 1
@@ -329,10 +318,10 @@ fn gold(mut lab: Lab, p: Power) -> f64 {
 
 fn return_to_lab(mut lab: Lab, p: Power, elapsed: f64) -> f64 {
     if elapsed <= 0.0 { return 0.0 }
-    let time = lo(elapsed, p.away_limit)
+    let time = std.f64.min(elapsed, p.away_limit)
     let value = time * p.rate * p.away_factor
-    lab.rush = hi(0.0, lab.rush - elapsed)
-    for i in 0..TRIALS { lab.rest[i] = hi(0.0, lab.rest[i] - elapsed) }
+    lab.rush = std.f64.max(0.0, lab.rush - elapsed)
+    for rest in mut lab.rest { rest = std.f64.max(0.0, rest - elapsed) }
     lab.offline += value
     earn(mut lab, value)
     value
@@ -356,12 +345,12 @@ fn publish(mut lab: Lab) -> u64 {
     lab.ward = 0
     lab.shift_gold = 0
     lab.shift_rushes = 0
-    lab.shift_games = [false; TRIALS]
+    lab.shift_games = [false; 3]
     lab.rush = 0.0
     lab.visitor = 0.0
     lab.next_visit = 23.0
-    lab.owned = [0u64; STATIONS]
-    lab.studied = [false; STUDIES]
+    lab.owned = [0u64; 30]
+    lab.studied = [false; 80]
     reward
 }
 
@@ -374,7 +363,8 @@ fn grant(mut lab: Lab, i: u64) -> bool {
     true
 }
 
-const DATA: Catalog = catalog()
-const JOBS: [Goal; ORDERS] = orders()
-const MAIL: [Review; REVIEWS] = reviews()
-const BADGES: [Goal; MEDALS] = achievements(DATA.gear)
+const GEAR_TABLE: [Station; 30] = stations()
+const STUDY_TABLE: Vec<Study> = research()
+const JOBS: [Goal; 30] = orders()
+const MAIL: [Review; 10] = reviews()
+const BADGES: Vec<Goal> = achievements()

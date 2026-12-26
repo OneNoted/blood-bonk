@@ -14,6 +14,8 @@ struct Outing {
     prize_b: [u8]
 }
 
+@repr(C)
+@derive(RecordIO)
 struct Journey {
     phase: u32 = 0
     destination: u64 = 0
@@ -22,12 +24,12 @@ struct Journey {
     choice: u64 = 0
     pay: f64 = 0.0
     new: bool = false
-    stops: [bool;SOUVENIRS] = [false;SOUVENIRS]
+    stops: [bool; 48] = [false; 48]
     completed: u64 = 0
     savings: f64 = 0.0
 }
 
-const ROUTES: [Outing;STOPS] = [
+const ROUTES: [Outing; 24] = [
     Outing {
         stop:b"Lost property"
         story:b"Keith finds a very expensive hairpiece on the bus. A little label on the inside says 'If found, please do not announce it.'"
@@ -223,7 +225,7 @@ const ROUTES: [Outing;STOPS] = [
 ]
 
 fn travel_time(d: u64) -> f64 {
-    let mins: [f64;STOPS] = [12.0,30.0,45.0,75.0,105.0,150.0,240.0,330.0,450.0,600.0,780.0,960.0,1200.0,1500.0,1950.0,2400.0,3300.0,4200.0,5400.0,6900.0,8400.0,10800.0,14400.0,18000.0]
+    let mins: [f64; 24] = [12.0,30.0,45.0,75.0,105.0,150.0,240.0,330.0,450.0,600.0,780.0,960.0,1200.0,1500.0,1950.0,2400.0,3300.0,4200.0,5400.0,6900.0,8400.0,10800.0,14400.0,18000.0]
     mins[d]
 }
 
@@ -259,7 +261,7 @@ fn leave(mut j: Journey, stop: u64) -> bool {
 
 fn ride(mut j: Journey, seconds: f64, boost: bool) -> bool {
     if j.phase!=1 || seconds<=0.0 { return false }
-    let distance = lo(j.remaining,seconds)
+    let distance = std.f64.min(j.remaining,seconds)
     if boost { j.savings += distance }
     j.remaining -= distance
     if j.remaining>0.0 { return false }
@@ -289,8 +291,8 @@ fn pick_stop(mut j: Journey, stop: u64) {
 }
 
 fn trip_pay(p: Power, seconds: f64) -> f64 {
-    let payout = lo(5400.0,lo(7.0,seconds*0.5)+seconds*0.28)
-    (hi(p.rate,p.tap)*payout).ceil()
+    let payout = std.f64.min(5400.0,std.f64.min(7.0,seconds*0.5)+seconds*0.28)
+    (std.f64.max(p.rate,p.tap)*payout).ceil()
 }
 
 fn souvenir(mut j: Journey, p: Power, choice: u64) -> bool {
@@ -306,8 +308,8 @@ fn souvenir(mut j: Journey, p: Power, choice: u64) -> bool {
 }
 
 fn postcard_power(mut p: Power, j: Journey) {
-    let taps = 1.0
-    let passive = 1.0
+    let taps: f64 = 1.0
+    let passive = 1.0f64
     for i in 0..STOPS {
         if j.stops[i*2] { taps += 0.02 }
         if j.stops[i*2+1] { passive += 0.02 }

@@ -9,7 +9,7 @@ struct Window {
     bottom: i32
 }
 
-fn window(r: Canvas, mut a: Session, label: [u8], glyph: u64, h: i32, phone: i32) -> Window {
+fn window(mut r: Canvas, mut a: Session, label: [u8], glyph: u64, h: i32, phone: i32) -> Window {
     let height = if a.portrait { phone } else { h }
     let width = if a.portrait { 368 } else { 394 }
     let x = (r.w-width)/2
@@ -17,60 +17,60 @@ fn window(r: Canvas, mut a: Session, label: [u8], glyph: u64, h: i32, phone: i32
     let y = (r.h-height)/2 + rise
     let cy = if a.portrait { 52 } else { 42 }
     let close = if a.portrait { 40 } else { 29 }
-    soft(r,x+3,y+5,width,height,NIGHT)
-    card(r,x,y,width,height,FOG,WHITE,DUSK)
-    rect(r,x+2,y+2,width-4,cy-2,INK)
-    rect(r,x+4,y+4,width-8,cy-6,NAVY)
-    box(r,x+7,y+4,width-14,1,MUTED)
-    put(r,a.art.icons[glyph],x+11,y+(cy-24)/2,24,24)
-    fit(r,x+43,y+cy/2-5,width-60-close,label,WHITE,TITLE,false)
+    soft(mut r,x+3,y+5,width,height,NIGHT)
+    card(mut r,x,y,width,height,FOG,WHITE,DUSK)
+    rect(mut r,x+2,y+2,width-4,cy-2,INK)
+    rect(mut r,x+4,y+4,width-8,cy-6,NAVY)
+    box(mut r,x+7,y+4,width-14,1,MUTED)
+    put(mut r,a.art.icons[glyph],x+11,y+(cy-24)/2,24,24)
+    fit(mut r,x+43,y+cy/2-5,width-60-close,label,WHITE,TITLE,false)
     if show_back(a) {
         let left = x+width-close-7
         let up = y+(cy-close)/2
         let hot = zone(mut a,CLOSE,left,up,close,close,b"Back")
-        capsule(r,left,up,close,close,if hot { SEAFOAM } else { FOG },WHITE,STEEL)
-        arrow(r,left+close/2-5,up+close/2-2,-1,7,INK)
-        box(r,left+close/2-3,up+close/2-3,11,3,INK)
-    } else { square(r,mut a,CLOSE,ESC,x+width-close-7,y+(cy-close)/2,close,b"Close",false) }
+        capsule(mut r,left,up,close,close,if hot { SEAFOAM } else { FOG },WHITE,STEEL)
+        arrow(mut r,left+close/2-5,up+close/2-2,-1,7,INK)
+        box(mut r,left+close/2-3,up+close/2-3,11,3,INK)
+    } else { square(mut r,mut a,CLOSE,ESC,x+width-close-7,y+(cy-close)/2,close,b"Close",false) }
     Window { x,y,w:width,h:height,cx:r.w/2,bottom:y+height }
 }
 
-fn chip(r: Canvas, x: i32, y: i32, label: [u8], color: u32) {
+fn chip(mut r: Canvas, x: i32, y: i32, label: [u8], color: u32) {
     let h = if r.w == MOBILE_W { 26 } else { 20 }
     let w = width(r,label,LABEL)+16
-    soft(r,x,y,w,h,color)
-    middle(r,x+w/2,y+5,label,WHITE,LABEL)
+    soft(mut r,x,y,w,h,color)
+    middle(mut r,x+w/2,y+5,label,WHITE,LABEL)
 }
 
-fn stat(r: Canvas, x: i32, y: i32, w: i32, label: [u8], value: [u8]) {
-    soft(r,x,y,w,42,ALLOY)
-    rect(r,x+1,y+1,w-2,39,WHITE)
-    middle(r,x+w/2,y+5,label,MID,LABEL)
-    fit(r,x+w/2,y+21,w-6,value,INK,TITLE,true)
+fn stat(mut r: Canvas, x: i32, y: i32, w: i32, label: [u8], value: [u8]) {
+    soft(mut r,x,y,w,42,ALLOY)
+    rect(mut r,x+1,y+1,w-2,39,WHITE)
+    middle(mut r,x+w/2,y+5,label,MID,LABEL)
+    fit(mut r,x+w/2,y+21,w-6,value,INK,TITLE,true)
 }
 
-fn record_view(r: Canvas, mut a: Session) {
-    let w = window(r,mut a,b"Lab journal",BOOK,355,450)
+fn record_view(mut r: Canvas, mut a: Session) {
+    let w = window(mut r,mut a,b"Lab journal",BOOK,355,450)
     let x = w.x+13
     let y = w.y+if a.portrait { 64 } else { 53 }
     let width = w.w-26
     let l = a.lab
     let ward = RESIDENCY[l.ward]
     let h = if a.portrait { 87 } else { 69 }
-    soft(r,x,y,width,h,INK)
-    soft(r,x+1,y+1,width-2,h-2,0x243b52)
-    let tag = tag(b"Shift ",l.papers+1,b"   /   ")
+    soft(mut r,x,y,width,h,INK)
+    soft(mut r,x+1,y+1,width-2,h-2,0x243b52)
+    let tag = bonk.tag(b"Shift ",l.papers+1,b"   /   ")
     add(mut tag,ward.title)
-    text(r,x+12,y+9,tag.bytes,WHITE,TITLE)
+    text(mut r,x+12,y+9,tag.bytes,WHITE,TITLE)
     let v = ward_progress(l)
     if l.cleared[l.ward] {
-        text(r,x+12,y+if a.portrait { 37 } else { 30 },b"Cleared! Permanent output +25%",MINT,BOLD)
-        counter(r,x+12,y+h-17,width-24,8,1.0,NIGHT,JADE,MINT)
+        text(mut r,x+12,y+if a.portrait { 37 } else { 30 },b"Cleared! Permanent output +25%",MINT,BOLD)
+        counter(mut r,x+12,y+h-17,width-24,8,1.0,NIGHT,JADE,MINT)
     } else {
-        text(r,x+12,y+if a.portrait { 37 } else { 30 },ward.task,ICE,BODY)
+        text(mut r,x+12,y+if a.portrait { 37 } else { 30 },ward.task,ICE,BODY)
         let progress = reading(v,ward.goal)
-        right(r,x+width-12,y+if a.portrait { 37 } else { 30 },progress.bytes,MINT,LABEL)
-        counter(r,x+12,y+h-17,width-24,8,v/ward.goal,NIGHT,JADE,MINT)
+        right(mut r,x+width-12,y+if a.portrait { 37 } else { 30 },progress.bytes,MINT,LABEL)
+        counter(mut r,x+12,y+h-17,width-24,8,v/ward.goal,NIGHT,JADE,MINT)
     }
     let stats = y+h+7
     let col = (width-10)/3
@@ -80,65 +80,65 @@ fn record_view(r: Canvas, mut a: Session) {
     let rushes = integer(l.rushes)
     let idle = number(l.offline)
     let clock = duration(l.playtime)
-    stat(r,x,stats,col,b"All drops",life.bytes)
-    stat(r,x+col+5,stats,col,b"Bonks",hit.bytes)
-    stat(r,x+2*(col+5),stats,col,b"Peak / sec",dps.bytes)
-    stat(r,x,stats+47,col,b"Rushes",rushes.bytes)
-    stat(r,x+col+5,stats+47,col,b"Away pay",idle.bytes)
-    stat(r,x+2*(col+5),stats+47,col,b"On duty",clock.bytes)
+    stat(mut r,x,stats,col,b"All drops",life.bytes)
+    stat(mut r,x+col+5,stats,col,b"Bonks",hit.bytes)
+    stat(mut r,x+2*(col+5),stats,col,b"Peak / sec",dps.bytes)
+    stat(mut r,x,stats+47,col,b"Rushes",rushes.bytes)
+    stat(mut r,x+col+5,stats+47,col,b"Away pay",idle.bytes)
+    stat(mut r,x+2*(col+5),stats+47,col,b"On duty",clock.bytes)
     let half = (width-6)/2
     let row = if a.portrait { 48 } else { 35 }
     let low = w.bottom-12-row*3
-    button(r,mut a,ORDER_LOG,x,low,half,row-4,b"Orders",FROST)
-    button(r,mut a,RESEARCH_LOG,x+half+6,low,half,row-4,b"Research",FROST)
-    button(r,mut a,DRIVE,x,low+row,half,row-4,b"Standings",FROST)
-    let points = tag(b"Grants (",l.unspent,b")")
-    button(r,mut a,BLUEPRINT,x+half+6,low+row,half,row-4,points.bytes,if l.unspent>0 { GOLD } else { FROST })
-    let label = if yield_for(l.run)>0 { b"Publish a paper" } else { b"Wards & publishing" }
+    button(mut r,mut a,ORDER_LOG,x,low,half,row-4,b"Orders",FROST)
+    button(mut r,mut a,RESEARCH_LOG,x+half+6,low,half,row-4,b"Research",FROST)
+    button(mut r,mut a,DRIVE,x,low+row,half,row-4,b"Standings",FROST)
+    let points = bonk.tag(b"Grants (",l.unspent,b")")
+    button(mut r,mut a,BLUEPRINT,x+half+6,low+row,half,row-4,points.bytes,if l.unspent>0 { GOLD } else { FROST })
+    let label: [u8] = if yield_for(l.run)>0 { b"Publish a paper" } else { b"Wards & publishing" }
     if l.delivered[15]>0 {
-        let done = tag(b"Results  ",count(a.experiments.slides),b"/20")
-        button(r,mut a,REPORTS,x,low+row*2,half,row-2,done.bytes,GOLD)
-        button(r,mut a,PRESTIGE,x+half+6,low+row*2,half,row-2,if yield_for(l.run)>0 { b"Publish" } else { b"Wards" },MINT)
-    } else { button(r,mut a,PRESTIGE,x,low+row*2,width,row-2,label,MINT) }
+        let done = bonk.tag(b"Results  ",bonk.count(a.experiments.slides),b"/20")
+        button(mut r,mut a,REPORTS,x,low+row*2,half,row-2,done.bytes,GOLD)
+        button(mut r,mut a,PRESTIGE,x+half+6,low+row*2,half,row-2,if yield_for(l.run)>0 { "Publish" } else { "Wards" },MINT)
+    } else { button(mut r,mut a,PRESTIGE,x,low+row*2,width,row-2,label,MINT) }
 }
 
-fn archive_view(r: Canvas, mut a: Session) {
-    let w = window(r,mut a,b"Order book",CLIP,303,395)
+fn archive_view(mut r: Canvas, mut a: Session) {
+    let w = window(mut r,mut a,b"Order book",CLIP,303,395)
     let x = w.x+16
     let y = w.y+if a.portrait { 68 } else { 59 }
     let wide = w.w-32
     let job = JOBS[a.sheet]
     let done = a.sheet < a.lab.order
     let v = progress(a.lab,job.metric)
-    let name = tag(b"#",a.sheet+1,b"   ")
+    let name = bonk.tag(b"#",a.sheet+1,b"   ")
     add(mut name,job.name)
-    text(r,x,y,name.bytes,RUBY,TITLE)
+    text(mut r,x,y,name.bytes,RUBY,TITLE)
     let page = reading(v,job.target)
-    right(r,x+wide,y+1,page.bytes,MID,BOLD)
-    text(r,x,y+26,job.task,INK,BOLD)
-    counter(r,x,y+49,wide,10,v/job.target,INK,JADE,MINT)
+    right(mut r,x+wide,y+1,page.bytes,MID,BOLD)
+    text(mut r,x,y+26,job.task,INK,BOLD)
+    counter(mut r,x,y+49,wide,10,v/job.target,INK,JADE,MINT)
     let top = y+74
     let bonus = amount(b"+",job.prize,b" drops   /   +3% output")
-    text(r,x,top,bonus.bytes,PINE,BOLD)
+    text(mut r,x,top,bonus.bytes,PINE,BOLD)
     if done {
-        let _ = paragraph(r,x,top+29,wide,job.report,INK,BODY)
-        chip(r,x,w.bottom-72,b"FILED",PINE)
+        let _ = paragraph(mut r,x,top+29,wide,job.report,INK,BODY)
+        chip(mut r,x,w.bottom-72,b"FILED",PINE)
     } else if order_ready(a.lab) {
-        button(r,mut a,CONTINUE,x,top+37,wide,42,b"Claim reward",GOLD)
-    } else if order_link(job.metric).len>0 {
-        button(r,mut a,FIND_ORDER,x,top+37,wide,42,order_link(job.metric),MINT)
+        button(mut r,mut a,CONTINUE,x,top+37,wide,42,b"Claim reward",GOLD)
+    } else if order_link(job.metric).len()>0 {
+        button(mut r,mut a,FIND_ORDER,x,top+37,wide,42,order_link(job.metric),MINT)
     } else {
-        let count = tag(b"Filed ",a.lab.order,b" of ")
+        let count = bonk.tag(b"Filed ",a.lab.order,b" of ")
         digits(mut count,ORDERS)
-        middle(r,w.cx,top+53,count.bytes,MID,BODY)
+        middle(mut r,w.cx,top+53,count.bytes,MID,BODY)
     }
-    pager(r,mut a,x,w.bottom-if a.portrait { 40 } else { 32 },wide,a.sheet,minimum(a.lab.order+1,ORDERS),true)
+    pager(mut r,mut a,x,w.bottom-if a.portrait { 40 } else { 32 },wide,a.sheet,std.num.min(a.lab.order+1,ORDERS),true)
 }
 
-fn medal_view(r: Canvas, mut a: Session) {
-    let title = tag(b"Badges    ",count(a.lab.badges),b" / ")
+fn medal_view(mut r: Canvas, mut a: Session) {
+    let title = bonk.tag(b"Badges    ",bonk.count(a.lab.badges),b" / ")
     digits(mut title,MEDALS)
-    let w = window(r,mut a,title.bytes,TROPHY,363,493)
+    let w = window(mut r,mut a,title.bytes,TROPHY,363,493)
     let x = w.x+11
     let y = w.y+if a.portrait { 64 } else { 50 }
     let h = if a.portrait { 63 } else { 45 }
@@ -150,24 +150,24 @@ fn medal_view(r: Canvas, mut a: Session) {
         let have = a.lab.badges[k]
         let v = progress(a.lab,goal.metric)
         let top = y+i.to_i32()*h
-        soft(r,x,top,wide,h-3,if have { 0x9bcfbe } else { ALLOY })
-        rect(r,x+1,top+1,wide-2,h-6,if have { 0xe2fff0 } else { FROST })
+        soft(mut r,x,top,wide,h-3,if have { 0x9bcfbe } else { ALLOY })
+        rect(mut r,x+1,top+1,wide-2,h-6,if have { 0xe2fff0 } else { FROST })
         let sprite = if have { if k >= 45 { STAR } else { TROPHY } } else { LOCK }
-        put(r,a.art.icons[sprite],x+7,top+(h-26)/2-2,26,26)
-        text(r,x+42,top+6,goal.name,if have { PINE } else { INK },BOLD)
-        if have { icon(r,a.art,CHECK,x+wide-27,top+6) }
+        put(mut r,a.art.icons[sprite],x+7,top+(h-26)/2-2,26,26)
+        text(mut r,x+42,top+6,goal.name,if have { PINE } else { INK },BOLD)
+        if have { icon(mut r,a.art,CHECK,x+wide-27,top+6) }
         else {
             let ratio = reading(v,goal.target)
-            right(r,x+wide-9,top+7,ratio.bytes,MID,LABEL)
+            right(mut r,x+wide-9,top+7,ratio.bytes,MID,LABEL)
         }
-        fit(r,x+42,top+if a.portrait { 30 } else { 23 },wide-50,goal.task,MID,BODY,false)
-        if !have && v>0.0 { box(r,x+42,top+h-7,rounded((wide-51).to_f64()*lo(1.0,v/goal.target)),2,JADE) }
+        fit(mut r,x+42,top+if a.portrait { 30 } else { 23 },wide-50,goal.task,MID,BODY,false)
+        if !have && v>0.0 { box(mut r,x+42,top+h-7,rounded((wide-51).to_f64()*std.f64.min(1.0,v/goal.target)),2,JADE) }
     }
-    pager(r,mut a,x,w.bottom-if a.portrait { 42 } else { 33 },wide,a.page2,(MEDALS+5)/6,true)
+    pager(mut r,mut a,x,w.bottom-if a.portrait { 42 } else { 33 },wide,a.page2,(MEDALS+5)/6,true)
 }
 
-fn closet_view(r: Canvas, mut a: Session) {
-    let w = window(r,mut a,b"Globert's locker",HAT,349,445)
+fn closet_view(mut r: Canvas, mut a: Session) {
+    let w = window(mut r,mut a,b"Globert's locker",HAT,349,445)
     let x = w.x+12
     let y = w.y+if a.portrait { 66 } else { 52 }
     let hats = wardrobe(a.lab)
@@ -175,48 +175,53 @@ fn closet_view(r: Canvas, mut a: Session) {
     let wide = w.w-24
     let cell = wide/5
     let high = if a.portrait { 148 } else { 124 }
-    soft(r,x,y,wide,high,0x2a4663)
+    soft(mut r,x,y,wide,high,0x2a4663)
     let size = if a.portrait { 111 } else { 94 }
     let bh = size*59/54
     let h = size*67/54
     let left = x+wide/4-size/2-12
     let bottom = y+high-5+rounded(2.0*(time(a)*3.1).sin())
-    oval(r,left+size/2,y+high-8,39,4,0x152840)
-    put(r,a.art.faces[if time(a)%4.5>4.3 { 1 } else { 0 }],left,bottom-bh,size,bh)
-    put(r,a.art.hats[k],left,bottom-h,size,h)
+    oval(mut r,left+size/2,y+high-8,39,4,0x152840)
+    put(mut r,a.art.faces[if time(a)%4.5>4.3 { 1u64 } else { 0 }],left,bottom-bh,size,bh)
+    put(mut r,a.art.hats[k],left,bottom-h,size,h)
     let cx = x+wide*3/4-17
-    middle(r,cx,y+18,hats[k].name,WHITE,TITLE)
-    middle(r,cx,y+44,hats[k].goal,ICE,BODY)
+    middle(mut r,cx,y+18,hats[k].name,WHITE,TITLE)
+    middle(mut r,cx,y+44,hats[k].goal,ICE,BODY)
     if hats[k].open {
-        button(r,mut a,CONTINUE,cx-68,y+high-54,136,38,if a.lab.hat==k { b"Wearing" } else { b"Put on" },MINT)
+        button(mut r,mut a,CONTINUE,cx-68,y+high-54,136,38,if a.lab.hat==k { "Wearing" } else { "Put on" },MINT)
     } else {
-        put(r,a.art.icons[LOCK],cx-14,y+high-46,28,28)
+        put(mut r,a.art.icons[LOCK],cx-14,y+high-46,28,28)
     }
     let slot = if a.portrait { 70 } else { 61 }
     for i in 0..HATS {
         let l = x+cell*(i%5).to_i32()
         let t = y+high+8+slot*(i/5).to_i32()
         let hot = zone(mut a,CHOOSE_HAT+i.to_i32(),l,t,cell-2,slot-2,hats[i].name)
-        capsule(r,l,t,cell-2,slot-2,if k==i { MINT } else if hot { WHITE } else { FROST },WHITE,STEEL)
+        capsule(mut r,l,t,cell-2,slot-2,if k==i { MINT } else if hot { WHITE } else { FROST },WHITE,STEEL)
         let dx = l+cell/2-20
-        put(r,a.art.faces[0],dx,t+10,38,41)
-        put(r,a.art.hats[i],dx,t+4,38,47)
-        if !hats[i].open { icon(r,a.art,LOCK,l+cell-22,t+slot-23) }
-        if i==a.lab.hat { icon(r,a.art,CHECK,l+4,t+slot-23) }
+        put(mut r,a.art.faces[0],dx,t+10,38,41)
+        put(mut r,a.art.hats[i],dx,t+4,38,47)
+        if !hats[i].open { icon(mut r,a.art,LOCK,l+cell-22,t+slot-23) }
+        if i==a.lab.hat { icon(mut r,a.art,CHECK,l+4,t+slot-23) }
     }
-    pager(r,mut a,x,w.bottom-if a.portrait { 43 } else { 33 },wide,k,HATS,true)
+    pager(mut r,mut a,x,w.bottom-if a.portrait { 43 } else { 33 },wide,k,HATS,true)
 }
 
 fn conditions(l: Lab, study: Study) -> Label {
     if unlocked(l,study) { return amount(b"Cost  ",study.cost,b" drops") }
     if study.station<0 { return joined(b"Frozen by Kit",b"") }
-    let goal = tag(b"Own ",study.goal,b" x ")
-    add(mut goal,DATA.gear[study.station.to_u64()].name)
+    let goal = bonk.tag(b"Own ",study.goal,b" x ")
+    add(mut goal,GEAR_TABLE[study.station.to_u64()].name)
     goal
 }
 
-fn abstract_view(r: Canvas, mut a: Session, w: Window) {
-    let study = DATA.studies[a.sheet]
+fn author(study: Study) -> [u8] {
+    if study.station < 0 { return b"Dr. Clot" }
+    GEAR_TABLE[study.station.to_u64()].name
+}
+
+fn abstract_view(mut r: Canvas, mut a: Session, w: Window) {
+    let study = STUDY_TABLE[a.sheet]
     let have = a.lab.studied[a.sheet]
     let open = unlocked(a.lab,study)
     let x = w.x+14
@@ -224,52 +229,51 @@ fn abstract_view(r: Canvas, mut a: Session, w: Window) {
     let wide = w.w-28
     let size = if a.portrait { 104 } else { 89 }
     let t = time(a)
-    soft(r,x,top,wide,size,NAVY)
+    soft(mut r,x,top,wide,size,NAVY)
     let cx = x+size/2+6
     let d = size-21
     let dy = rounded(3.0*(t*3.4).sin())
-    oval(r,cx,top+size-13,d/2,4,INK)
-    put(r,a.art.gear[study.icon],cx-d/2,top+8+dy,d,d)
-    glint(r,x+size-7,top+21-dy,4,GOLD)
-    glint(r,x+11,top+size-25+dy,3,MINT)
+    oval(mut r,cx,top+size-13,d/2,4,INK)
+    put(mut r,a.art.gear[study.icon],cx-d/2,top+8+dy,d,d)
+    glint(mut r,x+size-7,top+21-dy,4,GOLD)
+    glint(mut r,x+11,top+size-25+dy,3,MINT)
     let left = x+size+14
     let span = wide-size-22
-    fit(r,left,top+13,span,study.name,WHITE,LARGE,false)
-    fit(r,left,top+size/2-5,span,study.effect,MINT,TITLE,false)
+    fit(mut r,left,top+13,span,study.name,WHITE,LARGE,false)
+    fit(mut r,left,top+size/2-5,span,study.effect,MINT,TITLE,false)
     let status = if have { joined(b"Studied",b"") } else { conditions(a.lab,study) }
-    fit(r,left,top+size-24,span,status.bytes,if have { MINT } else { LEMON },BOLD,false)
+    fit(mut r,left,top+size-24,span,status.bytes,if have { MINT } else { LEMON },BOLD,false)
     let line = top+size+if a.portrait { 24 } else { 17 }
-    put(r,a.art.doctor,x+2,line,36,39)
-    let info = if study.station<0 { b"Dr. Clot" } else { DATA.gear[study.station.to_u64()].name }
-    text(r,x+47,line+1,info,RUBY,BOLD)
-    let _ = paragraph(r,x+47,line+21,wide-50,study.text,INK,if a.portrait { BODY } else { TITLE })
+    put(mut r,a.art.doctor,x+2,line,36,39)
+    text(mut r,x+47,line+1,author(study),RUBY,BOLD)
+    let _ = paragraph(mut r,x+47,line+21,wide-50,study.text,INK,if a.portrait { BODY } else { TITLE })
     let h = if a.portrait { 45 } else { 34 }
     let base = w.bottom-if a.portrait { 107 } else { 85 }
     if !have && open {
         let half = (wide-6)/2
-        button(r,mut a,ALL_PROJECTS,x,base,half,h,b"Library",FROST)
+        button(mut r,mut a,ALL_PROJECTS,x,base,half,h,b"Library",FROST)
         let cost = amount(b"Study  ",study.cost,b"")
         if a.lab.drops>=study.cost {
-            button(r,mut a,RESEARCH+a.sheet.to_i32(),x+half+6,base,half,h,cost.bytes,GOLD)
+            button(mut r,mut a,RESEARCH+a.sheet.to_i32(),x+half+6,base,half,h,cost.bytes,GOLD)
         } else {
-            price_button(r,a,x+half+14,base+2,half-12,h-2,study.cost,0,STATIONS,false,false,false)
+            price_button(mut r,a,x+half+14,base+2,half-12,h-2,study.cost,0,STATIONS,false,false,false)
         }
     } else if !have && study.station>=0 {
         let half = (wide-6)/2
-        let label = joined(b"Find ",DATA.gear[study.station.to_u64()].name)
-        button(r,mut a,ALL_PROJECTS,x,base,half,h,b"Library",FROST)
-        button(r,mut a,FIND_GEAR,x+half+6,base,half,h,label.bytes,MINT)
-    } else { button(r,mut a,ALL_PROJECTS,x,base,wide,h,b"Research library",MINT) }
-    pager(r,mut a,x,w.bottom-if a.portrait { 46 } else { 36 },wide,a.sheet,STUDIES,true)
+        let label = joined(b"Find ",GEAR_TABLE[study.station.to_u64()].name)
+        button(mut r,mut a,ALL_PROJECTS,x,base,half,h,b"Library",FROST)
+        button(mut r,mut a,FIND_GEAR,x+half+6,base,half,h,label.bytes,MINT)
+    } else { button(mut r,mut a,ALL_PROJECTS,x,base,wide,h,b"Research library",MINT) }
+    pager(mut r,mut a,x,w.bottom-if a.portrait { 46 } else { 36 },wide,a.sheet,STUDIES,true)
 }
 
-fn projects_view(r: Canvas, mut a: Session) {
+fn projects_view(mut r: Canvas, mut a: Session) {
     if a.sub!=0 {
-        let w = window(r,mut a,b"Research library",TUBE,329,422)
-        abstract_view(r,mut a,w)
+        let w = window(mut r,mut a,b"Research library",TUBE,329,422)
+        abstract_view(mut r,mut a,w)
         return
     }
-    let w = window(r,mut a,b"Research library",TUBE,365,493)
+    let w = window(mut r,mut a,b"Research library",TUBE,365,493)
     let x = w.x+12
     let y = w.y+if a.portrait { 64 } else { 52 }
     let step = if a.portrait { 76 } else { 54 }
@@ -277,20 +281,20 @@ fn projects_view(r: Canvas, mut a: Session) {
     for i in 0..5 {
         let id = a.page2*5+i
         if id >= STUDIES { break }
-        let item = DATA.studies[id]
+        let item = STUDY_TABLE[id]
         let top = y+i.to_i32()*step
         let have = a.lab.studied[id]
         let hot = zone(mut a,PAPER_CARD+id.to_i32(),x,top,wide,step-4,item.name)
-        soft(r,x,top,wide,step-4,if hot { WHITE } else if have { SEAFOAM } else { FROST })
-        arrow(r,x+wide-14,top+step/2-4,1,6,if hot { JADE } else { MID })
-        put(r,a.art.gear[item.icon],x+6,top+7,34,34)
-        text(r,x+48,top+6,item.name,INK,BOLD)
-        fit(r,x+48,top+if a.portrait { 27 } else { 21 },wide-58,item.effect,PINE,BODY,false)
-        if have { icon(r,a.art,CHECK,x+wide-48,top+step/2-10) }
+        soft(mut r,x,top,wide,step-4,if hot { WHITE } else if have { SEAFOAM } else { FROST })
+        arrow(mut r,x+wide-14,top+step/2-4,1,6,if hot { JADE } else { MID })
+        put(mut r,a.art.gear[item.icon],x+6,top+7,34,34)
+        text(mut r,x+48,top+6,item.name,INK,BOLD)
+        fit(mut r,x+48,top+if a.portrait { 27 } else { 21 },wide-58,item.effect,PINE,BODY,false)
+        if have { icon(mut r,a.art,CHECK,x+wide-48,top+step/2-10) }
         else {
             let detail = conditions(a.lab,item)
-            text(r,x+48,top+if a.portrait { 49 } else { 35 },detail.bytes,MID,LABEL)
+            text(mut r,x+48,top+if a.portrait { 49 } else { 35 },detail.bytes,MID,LABEL)
         }
     }
-    pager(r,mut a,x,w.bottom-if a.portrait { 43 } else { 32 },wide,a.page2,(STUDIES+4)/5,true)
+    pager(mut r,mut a,x,w.bottom-if a.portrait { 43 } else { 32 },wide,a.page2,(STUDIES+4)/5,true)
 }

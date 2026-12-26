@@ -2,8 +2,10 @@ namespace bonk
 
 const LEGACY_REWARDS: u64 = 18
 
+@repr(C)
+@derive(RecordIO)
 struct LegacyRewards {
-    endings: [u32;LEGACY_REWARDS] = [0;LEGACY_REWARDS]
+    endings: [u32; 18] = [0; 18]
     latest: u64 = 0
 }
 
@@ -14,8 +16,8 @@ fn valid_legacy(d: LegacyRewards) -> bool {
 }
 
 fn legacy_bonus(mut p: Power, d: LegacyRewards) {
-    let taps = 0.0
-    let production = 0.0
+    let taps: f64 = 0.0
+    let production = 0.0f64
     for i in 0..LEGACY_REWARDS {
         if d.endings[i]%2==1 { taps += 0.03 }
         if d.endings[i]>=2 { production += 0.03 }

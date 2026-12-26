@@ -10,7 +10,7 @@ fn invest(mut lab: Lab, p: Power) -> bool {
     let pick = STUDIES
     let best = 0.0
     for i in 0..STATIONS {
-        let q = quote(lab, p, DATA, i, 1)
+        let q = quote(lab, p, i, 1)
         if q.cost > lab.drops || q.amount == 0 { continue }
         let count = lab.owned[i]
         let value = p.each[i] / q.cost
@@ -20,20 +20,20 @@ fn invest(mut lab: Lab, p: Power) -> bool {
             best = value
         }
     }
-    let queue = pending(lab, DATA)
-    if queue.n > 0 && DATA.studies[queue.ids[0]].cost <= lab.drops {
-        return investigate(mut lab, DATA, queue.ids[0])
+    let queue = pending(lab)
+    if queue.n > 0 && STUDY_TABLE[queue.ids[0]].cost <= lab.drops {
+        return investigate(mut lab, queue.ids[0])
     }
     if pick >= STATIONS { return false }
-    if lab.owned[pick] > 4 && best < p.rate / hi(1.0, lab.drops) * 0.18 { return false }
-    purchase(mut lab, p, DATA, pick, 1) > 0
+    if lab.owned[pick] > 4 && best < p.rate / std.f64.max(1.0, lab.drops) * 0.18 { return false }
+    purchase(mut lab, p, pick, 1) > 0
 }
 
 fn fast_forward(mut run: Run, seconds: u64, taps: u64, step: u64, skilled: bool) {
-    let p = output(run.lab, DATA)
+    let p = output(run.lab)
     let target = run.seconds + seconds
     while run.seconds < target {
-        let tick = minimum(target-run.seconds,step)
+        let tick = std.num.min(target-run.seconds,step)
         for k in 0..tick {
             if taps>0 {
                 for j in 0..taps {
@@ -53,7 +53,7 @@ fn fast_forward(mut run: Run, seconds: u64, taps: u64, step: u64, skilled: bool)
             if run.lab.peak < p.rate { run.lab.peak = p.rate }
             let _ = claim(mut run.lab, JOBS)
             if invest(mut run.lab, p) { run.inputs += 1 }
-            p = output(run.lab, DATA)
+            p = output(run.lab)
         }
     }
 }
@@ -61,22 +61,19 @@ fn fast_forward(mut run: Run, seconds: u64, taps: u64, step: u64, skilled: bool)
 const CHECKPOINTS: [u64;16] = [30,60,180,300,600,1200,1800,3600,7200,14400,28800,43200,86400,172800,345600,604800]
 const MEASURES: u64 = 9
 
-@export("capacity")
-fn capacity() -> u32 { (CHECKPOINTS.len*MEASURES).to_u32() }
+fn capacity() -> u32 { (CHECKPOINTS.len()*MEASURES).to_u32() }
 
-@export("columns")
 fn columns() -> u32 { MEASURES.to_u32() }
 
-@export("simulate")
 fn simulate(mut table: [f64], clicks: u32) -> u32 {
-    assert clicks>0 && clicks<=10 && table.len>=capacity().to_u64()
+    assert clicks>0 && clicks<=10 && table.len()>=capacity().to_u64()
     let r = Run {}
-    for row in 0..CHECKPOINTS.len {
+    for row in 0..CHECKPOINTS.len() {
         let at = CHECKPOINTS[row]
         let step: u64 = if at<=1800 { 1 } else if at<=14400 { 3 } else if at<=43200 { 6 } else { 15 }
         fast_forward(mut r,at-r.seconds,clicks.to_u64(),step,clicks>=4)
         assert r.seconds==at
-        let p = output(r.lab,DATA)
+        let p = output(r.lab)
         let types = 0u64
         for i in 0..STATIONS { if r.lab.owned[i]>0 { types += 1 } }
         let offset = row*MEASURES
@@ -92,5 +89,5 @@ fn simulate(mut table: [f64], clicks: u32) -> u32 {
         for i in 0..MEASURES { assert valid_number(table[offset+i]) }
         if types==STATIONS { return (row+1).to_u32() }
     }
-    CHECKPOINTS.len.to_u32()
+    CHECKPOINTS.len().to_u32()
 }

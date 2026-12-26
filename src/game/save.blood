@@ -4,6 +4,8 @@ const SAVE_VERSION: u32 = 4
 const SAVE_BYTES: i32 = 8192
 const MAGIC: u32 = 0x4B4E4F42
 
+@repr(C)
+@derive(RecordIO)
 struct Record {
     magic: u32 = MAGIC
     version: u32 = SAVE_VERSION
@@ -59,11 +61,11 @@ fn valid(file: Record) -> bool {
 @overflow(wrap)
 fn checksum(bytes: [u8]) -> u32 {
     let v = 2166136261u32
-    for i in 0..bytes.len { v = (v ^ bytes[i].to_u32()) * 16777619u32 }
+    for byte in bytes { v = (v ^ byte.to_u32()) * 16777619u32 }
     v
 }
 
-fn resume(mut a: Session, file: Record, time: f64, import: bool) -> bool {
+fn resume(mut a: Session, move file: Record, time: f64, import: bool) -> bool {
     if !valid(file) { return false }
     if import { change(mut a,.Floor); a.page = 0; a.tab = 0 }
     a.lab = file.lab
@@ -88,12 +90,12 @@ fn resume(mut a: Session, file: Record, time: f64, import: bool) -> bool {
     }
     if a.reduced { a.prefs.motion = false }
     refresh(mut a)
-    a.away = hi(time-file.time,0.0)
+    a.away = std.f64.max(time-file.time,0.0)
     a.earned = 0.0
     a.restored = true
     a.away_pay = pass_time(mut a,a.away,a.away>=60.0)
     if a.away_pay>0.0 { change(mut a,.Away) }
-    a.box.now += lo(a.away,315360000.0)
+    a.box.now += std.f64.min(a.away,315360000.0)
     check_mail(mut a,true)
     if import { speak(mut a,b"The paperwork checks out. I recognise my own paw print.") }
     else { speak(mut a,b"Welcome back. Everyone's where you left them. More or less.") }
@@ -108,4 +110,14 @@ test "save validation catches impossible inventory and invalid screens" {
     file.lab.owned[3] = 0
     file.lab.ward = 99
     assert !valid(file)
+}
+
+test "the fixed lab file holds current and pre-expansion records" {
+    assert std.mem.size_of<Record>() == 3128
+    let first = std.mem.size_of<OriginalRecord>()
+    let second = first + std.mem.size_of<Mailbox>() + std.mem.size_of<Carnival>()
+    let third = second + std.mem.size_of<Dish>() + std.mem.size_of<Journey>() + std.mem.size_of<Fountain>() + std.mem.size_of<Tape>()
+    assert first == 856 && first <= FIRST_BYTES
+    assert second == 2112 && third == 2680
+    assert std.mem.size_of<Record>() <= SAVE_BYTES.to_u64()
 }

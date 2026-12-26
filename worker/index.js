@@ -25,17 +25,18 @@ export class World extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env)
     const wasm = this.wasm = new WebAssembly.Instance(league).exports
+    wasm.__wasm_call_ctors()
     this.board = wasm.blood_alloc(wasm.board_size(), 8)
     this.profile = wasm.blood_alloc(wasm.profile_size(), 8)
     this.out = wasm.blood_alloc(wasm.news_size(), 8)
     this.card = wasm.blood_alloc(wasm.card_size(), 8)
     this.text = wasm.blood_alloc(wasm.archive_limit(), 8)
-    this.buffer = wasm.blood_alloc(wasm.save_bytes(), 8)
     this.db = ctx.storage.kv
     const previous = this.db.get("board")
     if (previous?.byteLength === 256) {
-      this.bytes(this.buffer, 256).set(new Uint8Array(previous))
-      wasm.upgrade(this.board, this.buffer)
+      const original = wasm.blood_alloc(previous.byteLength, 8)
+      this.bytes(original, previous.byteLength).set(new Uint8Array(previous))
+      wasm.upgrade(this.board, original)
       this.persistBoard()
     } else if (previous?.byteLength === wasm.board_size()) {
       this.bytes(this.board, wasm.board_size()).set(new Uint8Array(previous))
@@ -68,7 +69,7 @@ export class World extends DurableObject {
       do {
         seed = wasm.profile_seed(crypto.getRandomValues(new Uint32Array(1))[0])
       } while (this.db.get("id:" + seed))
-      const flags = wasm.open(this.board, this.profile, this.out, seed, Date.now() / 1000, Math.max(1, this.online()), 0, true)
+      const flags = wasm.open_lab(this.board, this.profile, this.out, seed, Date.now() / 1000, Math.max(1, this.online()), 0, true)
       if (flags & 2) this.persistBoard()
       this.db.put(account, data.slice().buffer)
       id = wasm.player_id(this.profile) >>> 0
@@ -106,8 +107,8 @@ export class World extends DurableObject {
     if (result === 409) return reply(this.details(account), 409)
     if (result) return refused(result)
     const { read, written } = encoder.encodeInto(data, this.bytes(this.text, wasm.archive_limit()))
-    if (read !== data.length || !wasm.unpack(this.text, written, this.buffer, wasm.save_bytes())) return refused()
-    const version = wasm.receive_save(this.buffer, this.buffer, current?.version ?? 0)
+    if (read !== data.length) return refused()
+    const version = wasm.receive_save(this.text, written, current?.version ?? 0)
     if (!version) return refused()
     const snapshot = { rev: rev + 1, data, version }
     if (current) this.db.put("backup:" + account, current)
@@ -120,7 +121,7 @@ export class World extends DurableObject {
     if (body.byteLength !== wasm.card_size()) return refused()
     const profile = this.player(account)
     this.bytes(this.card, body.byteLength).set(new Uint8Array(body))
-    if (!wasm.rename(this.board, this.profile, this.card)) return refused()
+    if (!wasm.rename_lab(this.board, this.profile, this.card)) return refused()
     this.db.put(account, profile.slice().buffer)
     this.persistBoard()
     this.update(null, account, 0, false)
@@ -133,7 +134,7 @@ export class World extends DurableObject {
     const sid = cookie(request)
     const account = sessionFor(this.db, sid)
     const linked = (path === "/link" || path === "/signout") && account && this.db.get("linked:" + account)
-    const denied = this.wasm.access(path === "/join", !!account, path === "/link", path === "/signout", !!linked)
+    const denied = this.wasm.lab_access(path === "/join", !!account, path === "/link", path === "/signout", !!linked)
     if (denied) return refused(denied)
     if (path === "/join") {
       if (account) return reply({ ...this.details(account), fresh: false })
@@ -198,7 +199,7 @@ export class World extends DurableObject {
     const connected = this.online()
     const account = this.player(key)
     const now = Date.now()
-    const changes = wasm.open(this.board, this.profile, this.out, 0, now / 1000, connected, value, hello)
+    const changes = wasm.open_lab(this.board, this.profile, this.out, 0, now / 1000, connected, value, hello)
     if (changes & 1) this.db.put(key, account.slice().buffer)
     if (changes & 2) this.persistBoard()
     const bytes = this.bytes(this.out, wasm.news_size())

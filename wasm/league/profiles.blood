@@ -1,16 +1,18 @@
 namespace league
 
+@repr(C)
 struct OldPlace { id: u32, score: u32 }
 
+@repr(C)
 struct OldBoard {
     day: u32
     event: u32
     target: u32
     total: u32
     donors: u32
-    today: [OldPlace; bonk.LEADERS]
-    best: [OldPlace; bonk.LEADERS]
-    drive: [OldPlace; bonk.LEADERS]
+    today: [OldPlace; 8]
+    best: [OldPlace; 8]
+    drive: [OldPlace; 8]
 }
 
 fn upgrade_table(placements: [OldPlace]) -> bonk.Table {
@@ -33,13 +35,6 @@ fn player_id(p: Profile) -> u32 { p.id }
 @export("card_size")
 fn card_size() -> i32 { bonk.CARD_SIZE }
 
-@export("save_bytes")
-fn save_bytes() -> i32 { bonk.SAVE_BYTES }
-
-@export("check_save")
-fn check_save(file: bonk.Record, bytes: [u8], check: u32, old: bonk.OriginalRecord) -> u32 {
-    if bytes.len==bonk.SAVE_BYTES.to_u64() && file.version>=2 && bonk.checksum(bytes)==check && bonk.valid(bonk.migrate(file,old)) { file.version } else { 0 }
-}
 
 fn update_id(mut table: bonk.Table, p: Profile) {
     for k in 0..bonk.LEADERS {
@@ -47,7 +42,7 @@ fn update_id(mut table: bonk.Table, p: Profile) {
     }
 }
 
-@export("rename")
+@export("rename_lab")
 fn rename(mut board: bonk.Board, mut p: Profile, card: bonk.Identity) -> bool {
     if p.id==0 || !bonk.valid_name(card) { return false }
     p.card = card
@@ -69,4 +64,9 @@ test "renaming keeps the same lab and score on every table" {
     assert b.today.list[0].card.emblem==3
     assert b.best.list[0].id==15 && b.best.list[0].score==5
     assert b.drive.list[0].card.name[1]=='r'
+}
+
+test "persisted profiles and early boards fit in their storage slots" {
+    assert std.mem.size_of<Profile>() <= bonk.PROFILE_SIZE.to_u64()
+    assert std.mem.size_of<OldBoard>() <= 256
 }

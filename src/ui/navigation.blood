@@ -3,6 +3,8 @@ namespace bonk
 const FIND_ORDER: i32 = 28
 const FIND_GEAR: i32 = 29
 
+@repr(C)
+@derive(Copy)
 struct ReturnPoint {
     parent: Screen = .Floor
     child: Screen = .Floor

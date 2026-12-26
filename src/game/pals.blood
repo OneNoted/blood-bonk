@@ -7,7 +7,7 @@ const DISPENSER: f64 = 20.0
 
 struct Pal { name: [u8], line: [u8] }
 
-const SPECIMENS: [Pal;CREATURES] = [
+const SPECIMENS: [Pal; 32] = [
     Pal {name:b"Pip",line:b"Stores oxygen in his cheeks. Tells everyone it's a trumpet."},
     Pal {name:b"Short Stack",line:b"Three tiny drops posing as an adult to get on the big rides."},
     Pal {name:b"Mr. Stache",line:b"It's drawn on. Don't say anything, it's his first day."},
@@ -42,9 +42,11 @@ const SPECIMENS: [Pal;CREATURES] = [
     Pal {name:b"Stargazer",line:b"The only one who knows who's clicking. Waves at you between frames."}
 ]
 
+@repr(C)
+@derive(RecordIO)
 struct Dish {
-    slots: [u64;SLOTS] = [0,0,0,0,0,1,1,0,0,9,17,0,0,0,0,0]
-    found: [bool;CREATURES] = [true,false,false,false,false,false,false,false,true,false,false,false,false,false,false,false,true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false]
+    slots: [u64; 16] = [0,0,0,0,0,1,1,0,0,9,17,0,0,0,0,0]
+    found: [bool; 32] = [true,false,false,false,false,false,false,false,true,false,false,false,false,false,false,false,true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false]
     chosen: u64 = 0
     pods: f64 = 6.0
     next: u64 = 1
@@ -70,11 +72,11 @@ fn legitimate(d: Dish) -> bool {
     true
 }
 
-fn pod_bonus(mut d: Dish, n: f64) { d.pods = lo(DISPENSER,d.pods+n) }
+fn pod_bonus(mut d: Dish, n: f64) { d.pods = std.f64.min(DISPENSER,d.pods+n) }
 
 fn wait_pods(mut d: Dish, seconds: f64) {
     pod_bonus(mut d,seconds/POD_SECONDS)
-    d.affection = hi(0.0,d.affection-seconds)
+    d.affection = std.f64.max(0.0,d.affection-seconds)
 }
 
 fn combine(first: u64, second: u64) -> u64 {
@@ -134,7 +136,7 @@ fn pal_bonus(id: u64) -> Label {
 
 fn pal_power(mut p: Power, d: Dish) {
     let finds = count(d.found)
-    let base = 1.0+0.01*(maximum(3,finds)-3).to_f64()
+    let base = 1.0+0.01*(std.num.max(3,finds)-3).to_f64()
     let hero = d.chosen
     let tap = base
     let gear = base
