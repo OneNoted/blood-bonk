@@ -27,7 +27,7 @@ The first build fetches Blood’s [motion](https://github.com/anomalyco/blood/tr
 
 The browser suite uses `/usr/bin/chromium`. Override it with `CHROMIUM=/path/to/chrome mise run e2e`. The pacing model buys gear, researches upgrades, completes orders and answers Kit. It skips side activities, prestige and network rewards.
 
-To upgrade an existing Blood installation, run `blood update`. On a compiler upgrade, run `blood pkg update` and review any changes to the lockfile. Mise records the active compiler in `.build/blood-version` so Thermite rebuilds when it changes. The file is ignored by Git.
+To upgrade an existing Blood installation, run `blood update`. On a compiler upgrade, run `blood pkg update` and review any changes to the lockfile.
 
 ## Where things live
 
@@ -50,7 +50,7 @@ The [record reader and writer](../src/game/record_io.blood) use Blood’s compil
 
 ## Host a separate lab
 
-[Anomaly's Thermite](https://github.com/anomalyco/thermite) tracks the build and calls Wrangler. The pinned Thermite download targets Linux x86-64. Thermite truncates long environment values, so the deploy task limits paths of 4,096 bytes or more to the build tools and system utilities. The stage state and account ID stay in the local `.thermite` directory. Keep that directory private.
+[Anomaly's Thermite](https://github.com/anomalyco/thermite) hashes the compiled release and calls Wrangler. `mise run plan` builds the assets first. `mise run deploy` also runs the test suite before calling Thermite so compilation and tests can take longer than the plugin’s 30-second limit. The pinned Thermite download targets Linux x86-64. Thermite truncates long environment values, so the deploy task limits paths of 4,096 bytes or more to Node and system utilities. The stage state and account ID stay in the local `.thermite` directory. Keep that directory private.
 
 Start with the **preview** stage. It creates a separate Worker on workers.dev, with its own player database and no custom domain. Sign in with Wrangler or supply a Cloudflare API token in the environment. Set `CLOUDFLARE_ACCOUNT_ID` in your shell to the ID of the intended account.
 

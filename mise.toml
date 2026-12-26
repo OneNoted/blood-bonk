@@ -4,13 +4,7 @@ node = "26.13.1"
 [tasks.compiler]
 description = "Prepare Blood and fetch the locked packages"
 hide = true
-run = '''
-set -eu
-mkdir -p .build
-blood --version > .build/blood-version
-cat .build/blood-version
-blood pkg fetch
-'''
+run = ["blood --version", "blood pkg fetch"]
 
 [tasks.deps]
 hide = true
@@ -106,16 +100,16 @@ run = "node tests/balance.mjs"
 
 [tasks.plan]
 description = "Preview the Cloudflare deployment"
-depends = ["setup"]
+depends = ["build", "thermite"]
 run = '.build/tm/thermite plan --stage "${STAGE:-production}"'
 
 [tasks.deploy]
 description = "Deploy to Cloudflare with Thermite"
-depends = ["setup"]
+depends = ["release", "thermite"]
 shell = "bash -eu -c"
 run = '''
 if (( $(printf %s "$PATH" | wc -c) >= 4096 )); then
-  dirs="$(type -ap node mise blood clang wasm-ld | sed 's@/[^/]*$@@' | paste -sd:)"
+  dirs="$(type -ap node | sed 's@/[^/]*$@@' | paste -sd:)"
   export PATH="$dirs:$(getconf PATH)"
 fi
 .build/tm/thermite apply --yes --stage "${STAGE:-production}"
